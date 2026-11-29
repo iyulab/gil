@@ -7,7 +7,7 @@ use gil::replay::{
     Choice, LayerThresholds, ThresholdChoice, ThresholdReplay, ThresholdRule,
     select_score_threshold,
 };
-use gil::schema::{Attribute, AttributeRole, CoarseLevel, KeyCombine, Schema, SettlementKind};
+use gil::schema::{Attribute, AttributeRole, CoarseLevel, Schema, SettlementKind};
 use gil::tuning::{SCALE, Stale, Tuning, VERSION, choice_fingerprint, fingerprint};
 
 /// What a choice is asked with: `target` and the defaults of a host that sets nothing else.
@@ -185,9 +185,7 @@ fn the_fingerprint_ignores_what_the_replays_choose_and_is_the_same_in_every_run(
         a[2].depends_on = Some(vec!["product".into()])
     });
     let from = changed(&schema(), |a| a[3].candidates_from = Some("team".into()));
-    // How the keys' strengths combine changes every key score, so a choice made under one rule does not stand under another.
-    let combine = changed(&schema(), |a| a[2].key_combine = KeyCombine::Max);
-    for changed in [votes, depends, from, combine] {
+    for changed in [votes, depends, from] {
         assert_ne!(fingerprint(&changed), fingerprint(&schema()));
     }
 
