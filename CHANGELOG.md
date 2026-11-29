@@ -5,6 +5,16 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 [crates/gil/CHANGELOG.md](crates/gil/CHANGELOG.md), and the review statistics (`iyulab-gil-review` and its .NET binding
 `Gil.Review`) theirs in [crates/gil-review/CHANGELOG.md](crates/gil-review/CHANGELOG.md).
 
+## Unreleased
+
+### Breaking
+
+- **The experimental key-combination setting (`GIL0011`) is removed.** `AttributeDefinition.KeyCombine` and the
+  `KeyCombine` enum are gone, and a schema JSON that sets `key_combine` is refused as an unknown field. It had no user
+  in the versions that carried it. The default, adding the strengths up, is unchanged: scores, thresholds, a tuning's
+  fingerprints and every stored tuning read as before. **To migrate**: leave an attribute that repeats another out of
+  `KeyFields` instead of setting `KeyCombine.Max`.
+
 ## 0.32.0
 
 ### Breaking

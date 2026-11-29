@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 use crate::decider::Source;
 use crate::replay::{Choice, LayerThresholds, ThresholdRule, fnv1a};
-use crate::schema::{AttributeRole, KeyCombine, Schema};
+use crate::schema::{AttributeRole, Schema};
 
 /// This crate's version — what a tuning records it was chosen with.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -487,11 +487,6 @@ pub fn fingerprint(schema: &Schema) -> u64 {
         text.push('\u{1e}');
         if a.similar_elements {
             text.push_str("elements\u{1e}");
-        }
-        // How the keys' strengths combine changes every key score. Written only when it is not the default, so a tuning
-        // chosen before the setting existed keeps standing.
-        if a.key_combine != KeyCombine::Sum {
-            text.push_str("key-max\u{1e}");
         }
         match &a.coarse {
             None => text.push('-'),

@@ -4,6 +4,16 @@ The Rust crate (crates.io) and the Python package (PyPI), both published as `iyu
 Versions follow `0.x`: a minor release may change the public API, and each such change is listed under **Breaking**
 with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the repository's root `CHANGELOG.md`.
 
+## Unreleased
+
+### Breaking
+
+- **The experimental key-combination setting is removed.** `schema::Attribute::key_combine` and `schema::KeyCombine` are
+  gone, and a schema JSON that sets `"key_combine"` (Python: the attribute dict key) is refused as an unknown field. It
+  had no user in the versions that carried it. The default, adding the strengths up, is unchanged: scores, thresholds, a
+  tuning's fingerprints and every stored tuning read as before. **To migrate**: leave an attribute that repeats another
+  out of `key_fields` instead of setting `KeyCombine::Max`.
+
 ## 0.14.0
 
 ### Breaking

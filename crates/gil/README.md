@@ -260,8 +260,7 @@ the chosen thresholds answered with another value (`answered_otherwise`) and the
 
 The key layer adds up the strengths a value has under the record's keys, so an attribute that repeats another — a code
 and its name, an id and a label that always go together — counts the same evidence twice and moves how often the key
-layer answers. Leave it out of `Attribute::key_fields`, or set `Attribute::key_combine` to `KeyCombine::Max`
-(experimental): a value is then scored by its strongest key alone. On two years of public device event reports and on public workplace injury reports, each of 23 attributes repeated in turn left the key layer's answers exactly where they were; summing moved them by 0.39 to 2.25 times. It gives up what keys that agree add to each other: with nothing repeated, the key layer answered 1.42 times as often on the workplace injury reports and 3.06 times as often on public aviation service difficulty reports, but 0.70 times as often on public recall enforcement reports (all answers 0.94 times, at 0.95 either way). The replay holds the promise under either.
+layer answers. Leave it out of `Attribute::key_fields`.
 
 ## License
 

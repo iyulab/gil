@@ -62,12 +62,6 @@ internal static class Stability
     public const string WatchRealized = "GIL0010";
 
     /// <summary>
-    /// Key combination (package <c>Gil</c>): an attribute whose key layer scores a value by its strongest key alone rather
-    /// than by its strengths under every key added up.
-    /// </summary>
-    public const string KeyCombine = "GIL0011";
-
-    /// <summary>
     /// The unseen mass in the decision core (package <c>Gil</c>): a keeper that says, attribute by attribute, how much of
     /// the next settled values is likely to be values no record settled yet.
     /// </summary>
