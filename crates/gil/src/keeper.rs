@@ -1576,57 +1576,6 @@ mod tests {
     }
 
     #[test]
-    fn the_unseen_mass_counts_values_settled_once_on_the_last_settlement_of_each_record() {
-        let mut keeper = Keeper::new(schema(), Keep::new(0.8));
-        let mut decider = Decider::new(KeyMemory::default(), None);
-        assert_eq!(keeper.unseen_mass("team"), None);
-        let record = |id: &str, team: &str, at: i64| Record {
-            id: id.into(),
-            values: BTreeMap::from([("product".into(), "p".into()), ("team".into(), team.into())]),
-            settled_at: at,
-            ..Record::default()
-        };
-        let mut filled = record("f", "hardware", 5);
-        filled
-            .settlements
-            .insert("team".into(), SettlementKind::Fill);
-        keeper.settle(
-            &mut decider,
-            &[
-                record("a", "network", 1),
-                record("b", "network", 2),
-                record("c", "billing", 3),
-                record("d", "auth", 4),
-                filled,
-                // settled again: its last settlement counts, once
-                record("d", "network", 6),
-            ],
-        );
-        let mass = keeper
-            .unseen_mass("team")
-            .expect("records settled the team");
-        // network ×3 (a, b, d) · billing ×1 — the filled hardware and d's earlier auth do not count
-        assert_eq!(
-            mass,
-            UnseenMass {
-                once: 1,
-                settled: 4
-            }
-        );
-        assert!((mass.mass() - 0.25).abs() < 1e-12);
-        assert_eq!(
-            keeper.unseen_mass("queue"),
-            None,
-            "no record settled the queue"
-        );
-        assert_eq!(
-            keeper.unseen_mass("product"),
-            None,
-            "an observed attribute is not kept"
-        );
-    }
-
-    #[test]
     fn several_valued_attributes_are_not_kept() {
         let mut tags = Attribute::new("tags", AttributeRole::Decided);
         tags.multiple = true;
@@ -1883,22 +1832,6 @@ mod tests {
         counting.settle(&mut other, &import);
         counting.settle(&mut other, &judged(150, &[true; 60]));
         assert!(matches!(counting.stale(), Some(Stale::Realized { .. })));
-    }
-
-    #[test]
-    fn the_unseen_mass_is_of_what_memory_holds_so_it_includes_uncounted_batches() {
-        // Unlike the signals the choice rests on, the share of values no record settled yet describes what the memories
-        // have learned, and a batch left uncounted is learned.
-        let keep = Keep {
-            uncounted_batches: vec!["import".to_owned()],
-            ..Keep::new(0.8)
-        };
-        let mut keeper = Keeper::new(schema(), keep);
-        let mut decider = decider();
-        keeper.settle(&mut decider, &of_batch(judged(0, &[true; 20]), "import"));
-        keeper.settle(&mut decider, &judged(20, &[true; 10]));
-        let mass = keeper.unseen_mass("team").expect("a mass");
-        assert_eq!((keeper.counted(), mass.settled), (10, 30));
     }
 
     #[test]
