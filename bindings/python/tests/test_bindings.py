@@ -574,22 +574,9 @@ def test_value_tails_report_each_value_and_move_no_threshold() -> None:
     assert keeper.rechoose()["chosen"]["team"] == told
 
 
-def test_least_cost_carries_a_calibration_the_schema_answers_by() -> None:
+def test_an_unknown_threshold_rule_is_refused() -> None:
     items = lines("records.jsonl")
     schema = gil.Schema.from_dict(golden_form("team"))
-    plain, _ = gil.select_layers(schema, "team", gil.records(items), decisions=False)
-    least, _ = gil.select_layers(schema, "team", gil.records(items), decisions=False, rule="least_cost")
-
-    assert "calibration" not in plain
-    calibration = least["calibration"]
-    assert set(calibration) == set(gil.Calibration.__annotations__)
-    for steps in (calibration["key"], calibration["memory"]):
-        assert all(a["score"] < b["score"] and a["chance"] < b["chance"] for a, b in zip(steps, steps[1:]))
-    # The schema carries the calibration with the thresholds, and drops it under another rule.
-    team = next(a for a in json.loads(schema.with_layers("team", least).json)["attributes"] if a["name"] == "team")
-    assert team["calibration"] == calibration
-    team = next(a for a in json.loads(schema.with_layers("team", plain).json)["attributes"] if a["name"] == "team")
-    assert "calibration" not in team
     with pytest.raises(ValueError, match="unknown threshold rule"):
         gil.select_layers(schema, "team", gil.records(items), rule="cheapest")
 

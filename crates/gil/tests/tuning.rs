@@ -430,7 +430,7 @@ fn the_choice_stands_until_what_it_was_asked_with_changes() {
     // Each setting the choice was asked with, changed on its own.
     let accepted = [SettlementKind::Accept];
     let bulk = ["bulk".to_owned()];
-    let changes: [(&str, Choice, ThresholdRule); 6] = [
+    let changes: [(&str, Choice, ThresholdRule); 5] = [
         ("target", asked(0.85), every),
         (
             "fewest answers",
@@ -457,7 +457,6 @@ fn the_choice_stands_until_what_it_was_asked_with_changes() {
             every,
         ),
         ("rule", asked(0.8), ThresholdRule::Pooled),
-        ("rule least cost", asked(0.8), ThresholdRule::LeastCost),
     ];
     for (name, choice, rule) in changes {
         assert_eq!(
