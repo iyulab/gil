@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: iyulab/dotnet-ci-actions/internal-token-scan@92c282e839be5e4957fd68fe763b7acc3d088f06
+      - uses: iyulab/dotnet-ci-actions/internal-token-scan@a42931da129ca3945a65dd263bac85376db164a3
         with:
           extensions: rs,pyi,h,cs,md,py,csproj,props,slnx,yml,yaml,json,jsonl,sh,ps1,toml,txt
           exclude-dirs: .git,bin,obj,node_modules,dist,.venv,TestResults,coverage,target
