@@ -1283,10 +1283,6 @@ mod tests {
                 value_tails: true,
                 ..Keep::new(0.8)
             },
-            Keep {
-                rule: ThresholdRule::LeastCost,
-                ..Keep::new(0.8)
-            },
         ] {
             let mut keeper = Keeper::new(schema(), keep.clone());
             let mut decider = decider();
@@ -1947,11 +1943,7 @@ mod tests {
             // Three batches; the middle one is left out when asked.
             record.batch = Some(format!("b{}", (i / 24) % 3));
         }
-        let rules = [
-            ThresholdRule::EveryBand,
-            ThresholdRule::Pooled,
-            ThresholdRule::LeastCost,
-        ];
+        let rules = [ThresholdRule::EveryBand, ThresholdRule::Pooled];
         let mut combinations = 0;
         for (n, rule) in rules.into_iter().enumerate() {
             for flags in 0..8_u8 {
@@ -2022,7 +2014,7 @@ mod tests {
                 combinations += 1;
             }
         }
-        assert_eq!(combinations, 24);
+        assert_eq!(combinations, rules.len() * 8);
     }
 
     #[test]

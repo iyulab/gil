@@ -8,6 +8,12 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 ### Breaking
 
+- **The experimental least-cost rule is removed.** `replay::ThresholdRule::LeastCost`, `replay::Calibration`,
+  `replay::CalibrationStep`, `LayerThresholds::calibration` and `schema::Attribute::calibration` are gone, and so are
+  Python's `rule=\"least_cost\"`, `gil.Calibration` and `gil.CalibrationStep`; a schema JSON with a `calibration` is refused as
+  an unknown field, and a `LayerThresholds` struct literal that names `calibration` no longer compiles. It had no user in
+  the versions that carried it. `EveryBand` and `Pooled` are unchanged, and so are a tuning's fingerprints. **To
+  migrate**: choose by `EveryBand` or `Pooled`; where you read the target as a cost, set it to `1 − 1/ρ` for yourself.
 - **The experimental key-combination setting is removed.** `schema::Attribute::key_combine` and `schema::KeyCombine` are
   gone, and a schema JSON that sets `"key_combine"` (Python: the attribute dict key) is refused as an unknown field. It
   had no user in the versions that carried it. The default, adding the strengths up, is unchanged: scores, thresholds, a

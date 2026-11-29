@@ -434,7 +434,6 @@ pub fn choice_fingerprint(choice: &Choice, rule: ThresholdRule) -> u64 {
     text.push_str(match rule {
         ThresholdRule::EveryBand => "every_band",
         ThresholdRule::Pooled => "pooled",
-        ThresholdRule::LeastCost => "least_cost",
     });
 
     fnv1a(&text)

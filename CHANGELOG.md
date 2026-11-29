@@ -9,6 +9,11 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ### Breaking
 
+- **The experimental least-cost rule (`GIL0008`) is removed.** `ThresholdRule.LeastCost`, `Calibration`, `CalibrationStep`,
+  `LayerThresholds.Calibration` and `AttributeDefinition.Calibration` are gone; the options JSON `\"rule\": \"least_cost\"`
+  and a schema JSON with a `calibration` are refused. It had no user in the versions that carried it. `EveryBand` and
+  `Pooled` are unchanged, and so are a tuning's fingerprints. **To migrate**: choose by `EveryBand` or `Pooled`; where you
+  read the target as a cost, set it to `1 − 1/ρ` for yourself.
 - **The experimental key-combination setting (`GIL0011`) is removed.** `AttributeDefinition.KeyCombine` and the
   `KeyCombine` enum are gone, and a schema JSON that sets `key_combine` is refused as an unknown field. It had no user
   in the versions that carried it. The default, adding the strengths up, is unchanged: scores, thresholds, a tuning's

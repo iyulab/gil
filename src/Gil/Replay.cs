@@ -208,7 +208,6 @@ public static class Replay
             writer.WriteString("rule", options.Rule switch
             {
                 ThresholdRule.Pooled => "pooled",
-                ThresholdRule.LeastCost => "least_cost",
                 _ => "every_band",
             });
             writer.WriteBoolean("decisions", options.Decisions);

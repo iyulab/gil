@@ -276,7 +276,7 @@ def test_results_carry_exactly_the_typed_keys() -> None:
     )
     # `batches` is there only when records name their batch, `value_tails` only when asked for.
     assert set(thresholds) == gil.LayerThresholds.__required_keys__
-    assert gil.LayerThresholds.__optional_keys__ == {"batches", "value_tails", "calibration"}
+    assert gil.LayerThresholds.__optional_keys__ == {"batches", "value_tails"}
     for layer in thresholds.values():
         assert set(layer) == set(gil.ThresholdReplay.__annotations__)
         for choice in (layer["chosen"], layer["most_precise"]):
