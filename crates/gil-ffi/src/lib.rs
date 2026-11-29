@@ -63,7 +63,7 @@ pub const GIL_BROKEN: i32 = iyulab_ffi_support::BROKEN;
 
 /// The version of this interface — its functions, structures and statuses. It changes whenever a binding built for one
 /// version would misread the library of another.
-pub const GIL_ABI_VERSION: u32 = 7;
+pub const GIL_ABI_VERSION: u32 = 8;
 
 /// [`GilCandidate::source`]: no layer.
 pub const GIL_SOURCE_NONE: u8 = 0;
@@ -1807,34 +1807,6 @@ pub unsafe extern "C" fn gil_keeper_stale(keeper: *const GilKeeper, result_len: 
         // SAFETY: forwarded from the caller, for every pointer below.
         let keeper = &unsafe { live(keeper) }?.keeper;
         let value = serde_json::to_value(keeper.stale()).expect("a reason serializes");
-        unsafe { result(&value, result_len) }
-    })
-}
-
-/// Experimental. Keeps as the result the share of `attribute`'s next settled values likely to be ones no record settled
-/// yet — `{"once": …, "settled": …, "mass": …}`, the values settled on exactly one record over the records that settled
-/// one, on the last settlement of each and leaving out what the application filled — or `null` for an attribute the
-/// keeper does not choose for, or before a record settled it.
-///
-/// # Safety
-/// `keeper` is a live handle; `attribute` is valid for the call; `result_len` points to one writable `usize`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn gil_keeper_unseen_mass(
-    keeper: *const GilKeeper,
-    attribute: GilStr,
-    result_len: *mut usize,
-) -> i32 {
-    call(|| {
-        if result_len.is_null() {
-            return Err(argument("result_len is null"));
-        }
-        // SAFETY: forwarded from the caller, for every pointer below.
-        let keeper = &unsafe { live(keeper) }?.keeper;
-        let attribute = unsafe { text(attribute, "attribute") }?;
-        let value = keeper.unseen_mass(attribute).map_or(
-            Value::Null,
-            |m| json!({"once": m.once, "settled": m.settled, "mass": m.mass()}),
-        );
         unsafe { result(&value, result_len) }
     })
 }

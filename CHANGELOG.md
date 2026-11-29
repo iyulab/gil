@@ -9,6 +9,11 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ### Breaking
 
+- **The experimental unseen-mass estimate (`GIL0012`) is removed, and the native library is ABI 8.** `Keeper.UnseenMass` and
+  the `UnseenMass` record are gone and the native entry `gil_keeper_unseen_mass` is no longer exported. It had no user in
+  the versions that carried it. The library the binding loads must be the one built with it (ABI version 8; a mismatch is
+  refused at the first call). **To migrate**: update the package and its native library together; where you wanted the
+  estimate, count the values settled on exactly one record over the records that settled one yourself.
 - **The experimental least-cost rule (`GIL0008`) is removed.** `ThresholdRule.LeastCost`, `Calibration`, `CalibrationStep`,
   `LayerThresholds.Calibration` and `AttributeDefinition.Calibration` are gone; the options JSON `\"rule\": \"least_cost\"`
   and a schema JSON with a `calibration` are refused. It had no user in the versions that carried it. `EveryBand` and

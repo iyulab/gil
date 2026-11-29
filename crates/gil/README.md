@@ -217,11 +217,7 @@ public workplace injury reports, a window of 100 at a target of 0.9 fell under 0
 revision, with no edition named; on thirteen public streams with no revision it never did. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before naming an edition.
 
 Answers never offer a value no record settled yet, so where new values keep coming the answers stay right and fewer
-records are answered. `Keeper::unseen_mass(attribute)` (experimental) says how much — an `UnseenMass` with the values
-settled on exactly one record over the records that settled one (the Good-Turing estimate), on the last settlement of
-each and leaving out what the application filled. It changes nothing the keeper chooses or the decider answers. Taken at each choice of thresholds over 50,000 records, it was off from the share of new values among the records
-settled until the next choice by 0.021 on public device event reports, 0.040 on public adverse event reports and
-0.0004 on public food inspections, on average, and by less than 0.01 either way over all the choices.
+records are answered.
 
 The similar record layer can answer an attribute that takes several values, element by element (experimental). Set
 `Attribute::similar_elements` on a decided `multiple` attribute — it then takes a `memory_threshold`, which a `Keeper`

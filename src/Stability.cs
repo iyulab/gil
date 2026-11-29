@@ -56,12 +56,6 @@ internal static class Stability
     public const string WatchRealized = "GIL0010";
 
     /// <summary>
-    /// The unseen mass in the decision core (package <c>Gil</c>): a keeper that says, attribute by attribute, how much of
-    /// the next settled values is likely to be values no record settled yet.
-    /// </summary>
-    public const string UnseenMass = "GIL0012";
-
-    /// <summary>
     /// Similar elements in the decision core (package <c>Gil</c>): the similar record layer answering an attribute that
     /// takes several values, element by element, by the share of the nearest records that hold each.
     /// </summary>

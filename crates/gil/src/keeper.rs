@@ -91,25 +91,6 @@ pub const REALIZED_WINDOW: usize = 100;
 /// Experimental. How far under the target the answers in the window may fall before [`Keep::watch_realized`] says so.
 pub const REALIZED_MARGIN: f64 = 0.15;
 
-/// Experimental. How much of an attribute's next settled value is likely one no record settled yet — the Good-Turing
-/// estimate: the values settled on exactly one record, over the records that settled one ([`Keeper::unseen_mass`]).
-/// Answers never offer such a value, so this is the share of the next records the layers cannot answer right.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct UnseenMass {
-    /// The values settled on exactly one record.
-    pub once: usize,
-    /// The records that settled a value.
-    pub settled: usize,
-}
-
-impl UnseenMass {
-    /// `once` over `settled`.
-    pub fn mass(&self) -> f64 {
-        self.once as f64 / self.settled as f64
-    }
-}
-
 /// Experimental. An element of an attribute that takes several values, offered by the similar record layer: its share of
 /// the vote, and the precision promised for an element offered ([`Keeper::similar_elements`]). The promise is about one
 /// element at a time — the share of the elements offered that the record settled — not about a whole set being right.
@@ -482,30 +463,6 @@ impl Keeper {
     /// Whether the thresholds and promises rest on `record`: not when it is of a batch left uncounted.
     fn counts(&self, record: &Record) -> bool {
         !self.keep.choice().counted().leaves_out(record)
-    }
-
-    /// Experimental. The share of `attribute`'s next settled values likely to be ones no record settled yet
-    /// ([`UnseenMass`]), counted on the records the keeper holds — the last settlement of each, leaving out a value the
-    /// application filled, as the memories do. `None` for an attribute the keeper does not choose for, or before a record
-    /// settled it. It changes nothing the keeper chooses or the decider answers.
-    pub fn unseen_mass(&self, attribute: &str) -> Option<UnseenMass> {
-        if !self.replays.contains_key(attribute) {
-            return None;
-        }
-        let mut last: BTreeMap<&str, Option<String>> = BTreeMap::new();
-        for record in &self.records {
-            let kept = record.as_remembered().values.get(attribute).cloned();
-            last.insert(record.id.as_str(), kept);
-        }
-        let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-        for value in last.into_values().flatten() {
-            *counts.entry(value).or_default() += 1;
-        }
-        let settled: usize = counts.values().sum();
-        (settled > 0).then(|| UnseenMass {
-            once: counts.values().filter(|&&n| n == 1).count(),
-            settled,
-        })
     }
 
     /// Takes settled records: `decider` learns them ([`Decider::rebuild`]) and the next choice replays them. The keeper
@@ -923,7 +880,7 @@ impl Keeper {
 
 #[cfg(test)]
 mod tests {
-    use super::{Keep, Keeper, REALIZED_WINDOW, UnseenMass};
+    use super::{Keep, Keeper, REALIZED_WINDOW};
     use crate::decider::{Decider, Source};
     use crate::key_memory::KeyMemory;
     use crate::lexical_memory::LexicalMemory;

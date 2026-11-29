@@ -8,6 +8,11 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 ### Breaking
 
+- **The experimental unseen-mass estimate is removed, and the C ABI is version 8.** `keeper::Keeper::unseen_mass`,
+  `keeper::UnseenMass`, Python's `Keeper.unseen_mass` and the C entry `gil_keeper_unseen_mass` are gone. It had no user in
+  the versions that carried it. A binding built for ABI 7 is refused by a library of ABI 8 at its first call. **To
+  migrate**: build the bindings and the native library together; where you wanted the estimate, count the values settled
+  on exactly one record over the records that settled one yourself.
 - **The experimental least-cost rule is removed.** `replay::ThresholdRule::LeastCost`, `replay::Calibration`,
   `replay::CalibrationStep`, `LayerThresholds::calibration` and `schema::Attribute::calibration` are gone, and so are
   Python's `rule=\"least_cost\"`, `gil.Calibration` and `gil.CalibrationStep`; a schema JSON with a `calibration` is refused as

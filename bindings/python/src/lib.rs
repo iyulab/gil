@@ -635,17 +635,6 @@ impl Keeper {
         self.inner.counted()
     }
 
-    /// Experimental. The share of `attribute`'s next settled values likely to be ones no record settled yet, as JSON
-    /// `{"once", "settled", "mass"}`, or `None` for an attribute the keeper does not choose for or before a record
-    /// settled it.
-    fn unseen_mass(&self, attribute: &str) -> PyResult<Option<String>> {
-        usable(self.broken, "keeper")?;
-        Ok(self
-            .inner
-            .unseen_mass(attribute)
-            .map(|m| json!({"once": m.once, "settled": m.settled, "mass": m.mass()}).to_string()))
-    }
-
     /// Experimental. The elements of `attribute`, which takes several values and is answered by similar elements
     /// (`"similar_elements": true`), that the similar record layer offers for record `record_id` from the values (and
     /// sets) given, as a JSON list of `{"value", "share", "promise"}`, most shared first. The set chosen of `attribute`

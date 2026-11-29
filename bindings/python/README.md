@@ -255,12 +255,7 @@ alarm. A host that wants a stronger response acts on `keeper.stale()` itself: st
 trusted, or name the edition.
 
 Answers never offer a value no record settled yet, so where new values keep coming the answers stay right and fewer
-records are answered. `keeper.unseen_mass(attribute)` (experimental) says how much — `{"once": ..., "settled": ...,
-"mass": ...}`, the values settled on exactly one record over the records that settled one (the Good-Turing estimate),
-on the last settlement of each and leaving out what the application filled. It changes nothing the keeper chooses or
-the decider answers. Taken at each choice of thresholds over 50,000 records, it was off from the share of new values among the records
-settled until the next choice by 0.021 on public device event reports, 0.040 on public adverse event reports and
-0.0004 on public food inspections, on average, and by less than 0.01 either way over all the choices.
+records are answered.
 
 A decided attribute with a single value may set `"similar_candidates": 3` (experimental; 0, the default, is off): the values
 that drew less of the similar record layer's vote follow the value it chose in the answer's `candidates`, never trusted,
@@ -380,8 +375,7 @@ your judge, with the score you will use, on your own settled cases before relyin
 An attribute that takes several values — tags — is settled with `sets` and declared with `"multiple": true`. The key
 layer answers it, with the threshold `select_key_fields` chooses; `select_layers` refuses it, since it chooses the
 similar record layer's. That layer answers tags element by element when the attribute also says
-`"similar_elements": true` (experimental, above). `keeper.unseen_mass` (experimental, above) estimates how large a
-share of the records still to come will settle a value no earlier record had — the records Gil leaves to the person.
+`"similar_elements": true` (experimental, above).
 
 ## Answering a record while its values arrive
 
