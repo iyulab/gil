@@ -31,7 +31,7 @@ use crate::key_memory::KeyMemory;
 use crate::lexical_memory::LexicalMemory;
 use crate::replay::{
     Choice, Counted, LayerThresholds, ReplayState, Replaying, ThresholdRule, batch_check, carry_on,
-    coarse_layers, in_situation, layers,
+    coarse_layers, layers,
 };
 use crate::schema::{AttributeRole, Record, Schema, SettlementKind};
 use crate::tuning::{Stale, Tuning};
@@ -51,14 +51,6 @@ pub struct Keep {
     pub uncounted_batches: Vec<String>,
     /// How the two thresholds are chosen.
     pub rule: ThresholdRule,
-    /// Experimental. Whether the first records of batches — whose batch had no settled record when they were answered
-    /// ([`Record::batch`]) — have the value layers' thresholds chosen and promised apart from the rest
-    /// ([`crate::schema::Attribute::first_of_batch`]), each on its own lookups and resting on the minimum number of
-    /// answers. Where a source sends records in batches that are right or wrong together, a promise taken on every
-    /// answer holds for the records after a batch's first and flatters the first; chosen apart, the first records are
-    /// held to the target on their own. False chooses one set of thresholds for every record, and leaves none for the
-    /// first records on the schema.
-    pub first_of_batch: bool,
     /// Experimental. Whether [`Keeper::stale`] also says when the answers stopped keeping the promise
     /// ([`Stale::Realized`]): of the last [`REALIZED_WINDOW`] answers of an attribute whose rightness came back —
     /// accepted (right), corrected (wrong), checked (right when the check agrees with the answer in view) — fewer than
@@ -84,7 +76,6 @@ impl Keep {
             counting: None,
             uncounted_batches: Vec::new(),
             rule: ThresholdRule::EveryBand,
-            first_of_batch: false,
             watch_realized: false,
         }
     }
@@ -273,7 +264,6 @@ pub struct Keeper {
     checkpointing: bool,
     replays: BTreeMap<String, Replay>,
     chosen: BTreeMap<String, LayerThresholds>,
-    first: BTreeMap<String, LayerThresholds>,
     coarse: BTreeMap<String, LayerThresholds>,
     tuning: Tuning,
 }
@@ -305,7 +295,6 @@ impl Keeper {
             checkpointing: false,
             replays: BTreeMap::new(),
             chosen: BTreeMap::new(),
-            first: BTreeMap::new(),
             coarse: BTreeMap::new(),
             tuning,
         };
@@ -343,13 +332,6 @@ impl Keeper {
     /// and for an attribute the keeper does not choose for.
     pub fn chosen(&self, attribute: &str) -> Option<&LayerThresholds> {
         self.chosen.get(attribute)
-    }
-
-    /// Experimental. What the last [`Keeper::rechoose`] chose for `attribute`'s first records of batches
-    /// ([`Keep::first_of_batch`]); `None` before the first, when the keeper does not choose them apart, and for an
-    /// attribute it does not choose for.
-    pub fn chosen_first_of_batch(&self, attribute: &str) -> Option<&LayerThresholds> {
-        self.first.get(attribute)
     }
 
     /// What the last [`Keeper::rechoose`] chose for `attribute`'s coarse level; `None` before the first, and for an
@@ -539,7 +521,6 @@ impl Keeper {
         let choice = self.keep.choice();
         let mut schema = self.schema.clone();
         let mut chosen = BTreeMap::new();
-        let mut first = BTreeMap::new();
         let mut coarse = BTreeMap::new();
         for (attribute, replay) in &mut self.replays {
             let definition = self.schema.attribute(attribute);
@@ -553,14 +534,8 @@ impl Keeper {
                 self.checkpointing,
                 &mut *sink,
             );
-            // Apart, the value thresholds are the later records' and the first records' are chosen on their own.
-            let later = self
-                .keep
-                .first_of_batch
-                .then(|| in_situation(&replay.state.steps, false));
-            let steps = later.as_deref().unwrap_or(&replay.state.steps);
             let thresholds = layers(
-                steps,
+                &replay.state.steps,
                 replay.state.order,
                 definition,
                 choice,
@@ -582,41 +557,10 @@ impl Keeper {
                 .with_layers(attribute, &thresholds)
                 .expect("a chosen threshold fits the attribute it was chosen for");
             chosen.insert(attribute.clone(), thresholds);
-            if self.keep.first_of_batch {
-                let firsts = layers(
-                    &in_situation(&replay.state.steps, true),
-                    replay.state.order,
-                    definition,
-                    choice,
-                    self.keep.rule,
-                );
-                schema = schema
-                    .with_first_of_batch(attribute, &firsts)
-                    .expect("a chosen threshold fits the attribute it was chosen for");
-                first.insert(attribute.clone(), firsts);
-            } else if definition.first_of_batch.is_some() {
-                schema = schema.derived(attribute, |a| a.first_of_batch = None);
-            }
             if definition.coarse.is_some() {
-                // On the lookups the value layers leave at the thresholds just chosen — a first record's at the first
-                // records' when they are chosen apart.
+                // On the lookups the value layers leave at the thresholds just chosen.
                 let values = schema.attribute(attribute);
-                let firsts = values
-                    .first_of_batch
-                    .as_ref()
-                    .map(|f| crate::schema::Attribute {
-                        key_threshold: f.key_threshold,
-                        memory_threshold: f.memory_threshold,
-                        memory_floor: f.memory_floor,
-                        ..values.clone()
-                    });
-                let level = coarse_layers(
-                    &replay.state.steps,
-                    replay.state.order,
-                    values,
-                    firsts.as_ref(),
-                    choice,
-                );
+                let level = coarse_layers(&replay.state.steps, replay.state.order, values, choice);
                 schema = schema
                     .with_coarse(attribute, &level)
                     .expect("a chosen threshold fits the level it was chosen for");
@@ -629,15 +573,11 @@ impl Keeper {
         for (attribute, thresholds) in &chosen {
             tuning.promise(attribute, thresholds);
         }
-        for (attribute, thresholds) in &first {
-            tuning.promise_first_of_batch(attribute, thresholds);
-        }
         for (attribute, level) in &coarse {
             tuning.promise_coarse(attribute, level);
         }
         self.schema = schema;
         self.chosen = chosen;
-        self.first = first;
         self.coarse = coarse;
         self.tuning = tuning;
         &self.tuning
@@ -1328,15 +1268,13 @@ mod tests {
         assert_eq!((keeper.settled(), keeper.counted()), (48, 29));
     }
 
-    /// What a keeper chose and holds, in one string: the value layers, the first-record layers, the coarse level and
-    /// the tuning's promises.
+    /// What a keeper chose and holds, in one string: the value layers, the coarse level and the tuning's promises.
     fn signature(keeper: &Keeper) -> String {
         let mut text = String::new();
         for attribute in ["queue", "team"] {
             text += &format!(
-                "{attribute}: {:?} | {:?} | {:?}\n",
+                "{attribute}: {:?} | {:?}\n",
                 keeper.chosen(attribute),
-                keeper.chosen_first_of_batch(attribute),
                 keeper.chosen_coarse(attribute)
             );
         }
@@ -1356,11 +1294,10 @@ mod tests {
         let rules = [ThresholdRule::EveryBand, ThresholdRule::Pooled];
         let mut combinations = 0;
         for (n, rule) in rules.into_iter().enumerate() {
-            for flags in 0..4_u8 {
+            for flags in 0..2_u8 {
                 let keep = Keep {
                     rule,
-                    first_of_batch: flags & 1 != 0,
-                    uncounted_batches: if flags & 2 != 0 {
+                    uncounted_batches: if flags & 1 != 0 {
                         vec!["b1".to_owned()]
                     } else {
                         Vec::new()
@@ -1421,7 +1358,7 @@ mod tests {
                 combinations += 1;
             }
         }
-        assert_eq!(combinations, rules.len() * 4);
+        assert_eq!(combinations, rules.len() * 2);
     }
 
     #[test]

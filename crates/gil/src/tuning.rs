@@ -78,7 +78,7 @@ mod fingerprint_text {
 /// One decided attribute's chosen settings, with the promises the replays made for them.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+#[cfg_attr(feature = "serde", serde(try_from = "AttributeTuningRead"))]
 pub struct AttributeTuning {
     pub attribute: String,
     pub key_fields: Option<Vec<String>>,
@@ -98,18 +98,76 @@ pub struct AttributeTuning {
     pub coarse_key_promise: Option<f64>,
     /// The precision the coarse level's chosen memory threshold promised for the next classes it offers.
     pub coarse_memory_promise: Option<f64>,
-    /// Experimental. The value layers' thresholds for the first record of a batch
-    /// ([`crate::schema::Attribute::first_of_batch`]); all `None`, with their promises, when none were chosen apart.
-    pub first_key_threshold: Option<f64>,
-    pub first_memory_threshold: Option<f64>,
-    pub first_memory_floor: Option<f64>,
-    /// Experimental. The precision the key layer's threshold for first records promised for the next first records.
-    pub first_key_promise: Option<f64>,
-    /// Experimental. The precision the similar record layer's threshold for first records promised for the next ones.
-    pub first_memory_promise: Option<f64>,
-    /// Experimental. Whether thresholds for first records were chosen apart at all.
-    #[cfg_attr(feature = "serde", serde(default))]
-    pub first_of_batch: bool,
+}
+
+/// An attribute's tuning as it reads: the fields it has, and the six the versions that carried the experimental
+/// thresholds for the first record of a batch always wrote (`null` and `false` unless they were chosen apart). Left at
+/// those, they read as left out; anything else is refused, since nothing here answers at them.
+#[cfg(feature = "serde")]
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AttributeTuningRead {
+    attribute: String,
+    key_fields: Option<Vec<String>>,
+    key_concentrations: BTreeMap<String, f64>,
+    key_threshold: Option<f64>,
+    typed_key_thresholds: Option<Vec<Option<f64>>>,
+    memory_threshold: Option<f64>,
+    memory_floor: Option<f64>,
+    coarse_key_threshold: Option<f64>,
+    coarse_memory_threshold: Option<f64>,
+    coarse_memory_floor: Option<f64>,
+    key_promise: Option<f64>,
+    memory_promise: Option<f64>,
+    coarse_key_promise: Option<f64>,
+    coarse_memory_promise: Option<f64>,
+    first_key_threshold: Option<f64>,
+    first_memory_threshold: Option<f64>,
+    first_memory_floor: Option<f64>,
+    first_key_promise: Option<f64>,
+    first_memory_promise: Option<f64>,
+    #[serde(default)]
+    first_of_batch: bool,
+}
+
+#[cfg(feature = "serde")]
+impl TryFrom<AttributeTuningRead> for AttributeTuning {
+    type Error = String;
+
+    fn try_from(read: AttributeTuningRead) -> Result<Self, String> {
+        let apart = read.first_of_batch
+            || [
+                read.first_key_threshold,
+                read.first_memory_threshold,
+                read.first_memory_floor,
+                read.first_key_promise,
+                read.first_memory_promise,
+            ]
+            .iter()
+            .any(Option::is_some);
+        if apart {
+            return Err(format!(
+                "the tuning of attribute '{}' holds thresholds for the first record of a batch, which are no longer chosen apart (the experimental first_of_batch was removed)",
+                read.attribute
+            ));
+        }
+        Ok(Self {
+            attribute: read.attribute,
+            key_fields: read.key_fields,
+            key_concentrations: read.key_concentrations,
+            key_threshold: read.key_threshold,
+            typed_key_thresholds: read.typed_key_thresholds,
+            memory_threshold: read.memory_threshold,
+            memory_floor: read.memory_floor,
+            coarse_key_threshold: read.coarse_key_threshold,
+            coarse_memory_threshold: read.coarse_memory_threshold,
+            coarse_memory_floor: read.coarse_memory_floor,
+            key_promise: read.key_promise,
+            memory_promise: read.memory_promise,
+            coarse_key_promise: read.coarse_key_promise,
+            coarse_memory_promise: read.coarse_memory_promise,
+        })
+    }
 }
 
 /// The chosen settings of a schema's decided attributes and what they were chosen on.
@@ -191,12 +249,6 @@ impl Tuning {
                 memory_promise: None,
                 coarse_key_promise: None,
                 coarse_memory_promise: None,
-                first_key_threshold: a.first_of_batch.as_ref().and_then(|f| f.key_threshold),
-                first_memory_threshold: a.first_of_batch.as_ref().and_then(|f| f.memory_threshold),
-                first_memory_floor: a.first_of_batch.as_ref().and_then(|f| f.memory_floor),
-                first_key_promise: None,
-                first_memory_promise: None,
-                first_of_batch: a.first_of_batch.is_some(),
             })
             .collect();
         Self {
@@ -234,35 +286,6 @@ impl Tuning {
         match source {
             Source::KeyMemory => tuned.key_promise,
             Source::SimilarRecord => tuned.memory_promise,
-            Source::None | Source::External => None,
-        }
-    }
-
-    /// Experimental. Records the promises of `attribute`'s replay of first records of batches
-    /// ([`crate::keeper::Keep::first_of_batch`]): what its chosen key and memory thresholds promised for the next first
-    /// records.
-    ///
-    /// # Panics
-    /// When the tuning has no such attribute.
-    pub fn promise_first_of_batch(&mut self, attribute: &str, layers: &LayerThresholds) {
-        let tuned = self
-            .attributes
-            .iter_mut()
-            .find(|a| a.attribute == attribute)
-            .unwrap_or_else(|| panic!("the tuning has no attribute '{attribute}'"));
-        tuned.first_key_promise = layers.key.chosen.as_ref().map(|c| c.promise);
-        tuned.first_memory_promise = layers.memory.chosen.as_ref().map(|c| c.promise);
-    }
-
-    /// Experimental. What the layer an answer came from promised for `attribute` when the record was answered as the
-    /// first of its batch ([`crate::open_record::OpenRecord::is_first_of_batch`]); `None` as for [`Tuning::promise_of`],
-    /// and when no thresholds for first records were chosen apart — the answer's promise is then
-    /// [`Tuning::promise_of`]'s.
-    pub fn first_of_batch_promise_of(&self, attribute: &str, source: Source) -> Option<f64> {
-        let tuned = self.attributes.iter().find(|a| a.attribute == attribute)?;
-        match source {
-            Source::KeyMemory => tuned.first_key_promise,
-            Source::SimilarRecord => tuned.first_memory_promise,
             Source::None | Source::External => None,
         }
     }
@@ -317,11 +340,6 @@ impl Tuning {
                 level.memory_threshold = tuned.coarse_memory_threshold;
                 level.memory_floor = tuned.coarse_memory_floor;
             }
-            a.first_of_batch = tuned.first_of_batch.then_some(crate::schema::FirstOfBatch {
-                key_threshold: tuned.first_key_threshold,
-                memory_threshold: tuned.first_memory_threshold,
-                memory_floor: tuned.first_memory_floor,
-            });
         }
         Schema::new(schema.name(), attributes)
     }

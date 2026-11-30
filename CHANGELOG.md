@@ -9,6 +9,15 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ### Breaking
 
+- **The experimental thresholds for the first record of a batch (`GIL0006`) are removed.** `SelectionOptions.FirstOfBatch`,
+  `KeeperChoice.FirstOfBatch`, `AttributeDefinition.FirstOfBatch`, the `FirstOfBatch` record, `Schema.WithFirstOfBatch`,
+  `Schema.ForFirstOfBatch`, `Decider.IsFirstOfBatch`, `OpenRecord.IsFirstOfBatch`, `Tuning.PromiseFirstOfBatch`,
+  `Tuning.FirstOfBatchPromiseOf` and the six `AttributeTuning` settings for first records are gone; the options JSON
+  `"first_of_batch"` is refused as an unknown field. It had no user in the versions that carried it. **Stored data**: a
+  schema or a tuning the versions that carried it wrote names `first_of_batch` (and a tuning the five first-record
+  settings) with nothing set; that still reads, as left out. One that holds thresholds for first records is refused,
+  saying so. `OpenRecord.Open(schema, id, at, batch)` stays (experimental, now `GIL0016`): the batch goes on the saved
+  record. **To migrate**: choose and promise the first records apart yourself, with `Usage` over their records.
 - **The experimental restart on a new edition (`GIL0007`) is removed.** `SelectionOptions.RestartOnFormVersion` and
   `KeeperChoice.FormVersion` are gone, and the options JSON `"restart_on_form_version"` is refused as an unknown field.
   It had no user in the versions that carried it. `Record.FormVersion` stays: it is still read and written as a record's

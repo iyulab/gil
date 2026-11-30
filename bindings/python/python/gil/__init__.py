@@ -40,8 +40,6 @@ from gil._gil import (
     Records,
     __version__,
     check_schema,
-    schema_for_first_of_batch_json,
-    schema_with_first_of_batch_json,
     schema_with_layers_json,
     scored_decisions_json,
     select_coarse_json,
@@ -93,11 +91,9 @@ __all__ = [
     "apply_tuning",
     "capture_tuning",
     "coarse_promise_of",
-    "first_of_batch_promise_of",
     "promise_of",
     "read_records",
     "record_coarse_promise",
-    "record_first_of_batch_promise",
     "record_promise",
     "records",
     "scored_decisions",
@@ -325,20 +321,6 @@ class Schema:
         return Schema(
             schema_with_layers_json(self._json, attribute, json.dumps(layers), True)
         )
-
-    def with_first_of_batch(self, attribute: str, layers: LayerThresholds) -> Schema:
-        """Experimental. As :meth:`with_layers`, for what a replay of the first records of batches chose: the
-        thresholds go on the attribute's ``first_of_batch``."""
-        return Schema(
-            schema_with_first_of_batch_json(self._json, attribute, json.dumps(layers))
-        )
-
-    def for_first_of_batch(self) -> Schema:
-        """Experimental. The schema a first record of a batch — one whose batch has no settled record yet — is
-        answered with: each attribute's ``first_of_batch`` key and memory thresholds in place of its value layers'. Pass
-        it to :meth:`Decider.answer` when :meth:`Decider.is_first_of_batch` says so; :class:`OpenRecord` does this
-        itself."""
-        return Schema(schema_for_first_of_batch_json(self._json))
 
 
 def _schema_json(schema: object) -> str:
@@ -730,11 +712,6 @@ class Decider:
         it again."""
         self._inner.remove(_schema_json(schema), record_id)
 
-    def is_first_of_batch(self, batch: str | None, excluding: str | None = None) -> bool:
-        """Experimental. Whether a record of ``batch`` now is the first of its batch: the memories hold no settled
-        record of the batch but ``excluding`` (the record asked about). A record that names no batch always is."""
-        return self._inner.is_first_of_batch(batch, excluding)
-
     def answer(
         self,
         schema: Schema,
@@ -905,9 +882,8 @@ class OpenRecord:
         batch: str | None = None,
     ) -> None:
         """Experimental: ``batch`` names the batch the record is one of — records settled together, several at once
-        from one source. When the schema holds thresholds for the first record of a batch (``first_of_batch``), a
-        record whose batch has no other settled record in the decider is answered at those; one that names no batch
-        always is."""
+        from one source. It goes on the record :meth:`snapshot` gives, which the batch check and ``uncounted_batches``
+        read; it changes no answer."""
         self._inner = _OpenRecord(_schema_json(schema), id, _ticks(settled_at), batch)
 
     @classmethod
@@ -927,11 +903,6 @@ class OpenRecord:
     def batch(self) -> str | None:
         """Experimental. The batch the record names, if any."""
         return self._inner.batch
-
-    def is_first_of_batch(self, decider: Decider) -> bool:
-        """Experimental. Whether the record is answered as the first of its batch now; its answers' promises are then
-        :func:`first_of_batch_promise_of`'s."""
-        return self._inner.is_first_of_batch(_decider_inner(decider))
 
     def observe(
         self, decider: Decider, attribute: str, value: str | None
@@ -1029,7 +1000,6 @@ class KeeperChoice(TypedDict, total=False):
     tuning: dict[str, Any]
     chosen: dict[str, LayerThresholds]
     coarse: dict[str, LayerThresholds]
-    first_of_batch: dict[str, LayerThresholds]
     decisions: list[DecisionRecord]
 
 
@@ -1045,11 +1015,6 @@ class Keeper:
     on the same replay, after its value layers' — as :func:`select_coarse` with the value thresholds just chosen. Answer with the decider and :attr:`schema`; an answer's promise is
     ``promise_of(keeper.tuning, attribute, answer["source"])``. Give it the same decider every time. The choosing
     arguments are :func:`select_layers`'. Nothing is stored outside the process.
-
-    Experimental: with ``first_of_batch``, the first records of batches — whose batch had no settled record when they
-    were answered — have the value layers' thresholds chosen and promised apart from the rest, each on its own lookups
-    and resting on ``minimum_answered``; the choice's ``first_of_batch`` holds theirs, :attr:`schema` carries them, and
-    a first record's promise is ``first_of_batch_promise_of(keeper.tuning, attribute, answer["source"])``.
 
     Experimental: ``uncounted_batches`` is as for :func:`select_layers` — set it before the first record goes in; a keeper
     does not go back over records it has replayed.
@@ -1071,7 +1036,6 @@ class Keeper:
         counting: Iterable[str] | None = None,
         rule: Literal["every_band", "pooled"] = "every_band",
         threads: int | None = None,
-        first_of_batch: bool = False,
         watch_realized: bool = False,
         uncounted_batches: Iterable[str] | None = None,
     ) -> None:
@@ -1082,7 +1046,6 @@ class Keeper:
             None if counting is None else list(counting),
             rule,
             threads,
-            first_of_batch,
             watch_realized,
             None if uncounted_batches is None else list(uncounted_batches),
         )
@@ -1198,35 +1161,6 @@ def promise_of(tuning: dict[str, Any], attribute: str, source: str | None) -> fl
     Ask it about an answer that is ``answered``. An unanswered lookup still carries the ``source`` of its best candidate,
     and this returns that layer's promise — which the layer did not make for this answer, since it did not trust it."""
     field = {"KeyMemory": "key_promise", "SimilarRecord": "memory_promise"}.get(source or "")
-    tuned = next(
-        (a for a in tuning["attributes"] if a["attribute"] == attribute), None
-    )
-    return None if field is None or tuned is None else tuned.get(field)
-
-
-def record_first_of_batch_promise(
-    tuning: dict[str, Any], attribute: str, layers: LayerThresholds
-) -> dict[str, Any]:
-    """Experimental. ``tuning`` with what ``attribute``'s thresholds for first records of batches promised."""
-    return cast(
-        dict[str, Any],
-        json.loads(
-            tuning_promise_json(
-                json.dumps(tuning), attribute, json.dumps(layers), first_of_batch=True
-            )
-        ),
-    )
-
-
-def first_of_batch_promise_of(
-    tuning: dict[str, Any], attribute: str, source: str | None
-) -> float | None:
-    """Experimental. What the layer an answer came from promised for ``attribute`` when the record was answered as the
-    first of its batch (:meth:`OpenRecord.is_first_of_batch`); ``None`` as for :func:`promise_of`, and when no
-    thresholds for first records were chosen apart — the answer's promise is then :func:`promise_of`'s."""
-    field = {"KeyMemory": "first_key_promise", "SimilarRecord": "first_memory_promise"}.get(
-        source or ""
-    )
     tuned = next(
         (a for a in tuning["attributes"] if a["attribute"] == attribute), None
     )

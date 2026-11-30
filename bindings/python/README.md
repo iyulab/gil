@@ -220,13 +220,6 @@ source at once and its records show nearly the same things, the first record has
 event reports its answers fell below the promise by 5.0 and 2.6 points in two quarters, while on food inspections and
 vehicle complaints they held it. If a new batch's first record matters, count its answers apart with `usage`.
 
-To hold a batch's first records to the target on their own (experimental), make the keeper with
-`gil.Keeper(schema, ..., first_of_batch=True)` and open records with `gil.OpenRecord(schema, id, at, batch=...)`. The
-keeper chooses the first records' thresholds on their own lookups and the rest on theirs — the choice's
-`first_of_batch` holds them, `keeper.schema` carries them — and an open record whose batch has no other settled record
-in the decider (`is_first_of_batch`) is answered at them, its promise `gil.first_of_batch_promise_of(...)`. A record
-that names no batch always counts as a first record, so with no batches named it answers as before.
-
 When a form's code lists change meaning, name each record's edition in its `form_version` and start a new `gil.Keeper`
 and decider from the records of the new edition. On public food inspections across a revision
 that renumbered the violation codes, a memory carried over promised 0.94 for the first thousand records after it and was

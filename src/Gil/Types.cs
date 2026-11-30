@@ -128,14 +128,6 @@ public sealed record SelectionOptions(double TargetPrecision, int MinimumAnswere
     /// offers, up to eight; 1 keeps the replay on the caller's thread. The choice is the same whatever it is.</summary>
     public int? Threads { get; init; }
 
-    /// <summary>The keeper's only: whether the first records of batches — whose batch had no settled record when they
-    /// were answered — have the value layers' thresholds chosen and promised apart from the rest, each on its own
-    /// lookups and resting on <see cref="MinimumAnswered"/>. Where a source sends records in batches that are right or
-    /// wrong together, a promise taken on every answer holds for the records after a batch's first and flatters the
-    /// first.</summary>
-    [Experimental(Stability.FirstOfBatch, UrlFormat = Stability.Url)]
-    public bool FirstOfBatch { get; init; }
-
     /// <summary>The keeper's only: whether <see cref="Keeper.Stale"/> also says when the answers stopped keeping the
     /// promise (<see cref="Gil.Stale.Realized"/>) — of an attribute's last 100 answers whose rightness came back
     /// (accepted, corrected, or checked against the answer in view), fewer right than the target less 0.15. It needs the

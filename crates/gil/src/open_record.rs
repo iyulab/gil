@@ -168,9 +168,7 @@ impl OpenRecord {
     }
 
     /// Experimental. The record as one of `batch` — records settled together, several at once from one source
-    /// ([`Record::batch`]). When the schema holds thresholds for the first record of a batch
-    /// ([`crate::schema::Attribute::first_of_batch`]), a record whose batch has no other settled record in memory is
-    /// answered at those; a record that names no batch always is.
+    /// ([`Record::batch`]). The batch goes on the record the host saves; it changes no answer.
     pub fn with_batch(mut self, batch: &str) -> Self {
         self.kept.batch = Some(batch.to_owned());
         self
@@ -179,13 +177,6 @@ impl OpenRecord {
     /// Experimental. The batch the record names, if any ([`OpenRecord::with_batch`]).
     pub fn batch(&self) -> Option<&str> {
         self.kept.batch.as_deref()
-    }
-
-    /// Experimental. Whether the record is answered as the first of its batch now: the schema holds thresholds for one
-    /// and `decider` holds no other settled record of its batch ([`Decider::is_first_of_batch`]).
-    pub fn is_first_of_batch(&self, decider: &Decider) -> bool {
-        self.schema.has_first_of_batch()
-            && decider.is_first_of_batch(self.kept.batch.as_deref(), Some(&self.id))
     }
 
     /// The record's id — the key its contribution to memory is kept under.
@@ -311,12 +302,12 @@ impl OpenRecord {
         decider: &Decider,
         sink: &mut dyn FnMut(&DecisionRecord),
     ) -> Vec<Answer> {
-        let schema = self.answering(decider);
+        let schema = &self.schema;
         self.schema
             .attributes()
             .iter()
             .filter(|a| self.is_open(a))
-            .map(|a| decider.answer_one_with(&self.lookup(&schema, &a.name, None), sink))
+            .map(|a| decider.answer_one_with(&self.lookup(schema, &a.name, None), sink))
             .collect()
     }
 
@@ -334,8 +325,8 @@ impl OpenRecord {
         partial: Option<&str>,
     ) -> Answer {
         self.assert_open(attribute);
-        let schema = self.answering(decider);
-        decider.answer_one_with(&self.lookup(&schema, attribute, partial), &mut |_| {})
+        let schema = &self.schema;
+        decider.answer_one_with(&self.lookup(schema, attribute, partial), &mut |_| {})
     }
 
     /// The answer for an open decided attribute with an external judgement's ranked values in it — what the host's model
@@ -350,8 +341,8 @@ impl OpenRecord {
         ranked: &[ExternalCandidate],
     ) -> Answer {
         self.assert_open(attribute);
-        let schema = self.answering(decider);
-        decider.offer_external(&self.lookup(&schema, attribute, None), ranked)
+        let schema = &self.schema;
+        decider.offer_external(&self.lookup(schema, attribute, None), ranked)
     }
 
     /// The record's values as they stand — observed and settled — which is what the host saves, with the time an
@@ -372,11 +363,6 @@ impl OpenRecord {
             arrival: Some(self.arrival.clone()),
             ..self.kept.clone()
         }
-    }
-
-    /// The schema the record is answered with now ([`Decider::schema_for`]).
-    fn answering<'s>(&'s self, decider: &Decider) -> std::borrow::Cow<'s, Schema> {
-        decider.schema_for(&self.schema, self.kept.batch.as_deref(), Some(&self.id))
     }
 
     fn lookup<'a>(
@@ -517,7 +503,7 @@ impl OpenRecord {
 
     fn changed(&self, decider: &mut Decider, changed: &str, reopened: bool) -> Vec<Answer> {
         decider.rebuild(&self.schema, std::slice::from_ref(&self.snapshot()));
-        let schema = self.answering(decider);
+        let schema = &self.schema;
         self.schema
             .attributes()
             .iter()
@@ -527,7 +513,7 @@ impl OpenRecord {
                 self.schema.supports(changed, &a.name)
                     || (a.name == changed && (reopened || a.multiple))
             })
-            .map(|a| decider.answer_one_with(&self.lookup(&schema, &a.name, None), &mut |_| {}))
+            .map(|a| decider.answer_one_with(&self.lookup(schema, &a.name, None), &mut |_| {}))
             .collect()
     }
 }

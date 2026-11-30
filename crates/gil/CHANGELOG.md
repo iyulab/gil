@@ -8,6 +8,20 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 ### Breaking
 
+- **The experimental thresholds for the first record of a batch are removed.** `keeper::Keep::first_of_batch`,
+  `keeper::Keeper::chosen_first_of_batch`, `schema::Attribute::first_of_batch`, `schema::FirstOfBatch`,
+  `schema::Schema::with_first_of_batch`, `for_first_of_batch` and `has_first_of_batch`, `decider::Decider::is_first_of_batch`
+  and `schema_for`, `open_record::OpenRecord::is_first_of_batch`, `tuning::Tuning::promise_first_of_batch` and
+  `first_of_batch_promise_of` and the six `tuning::AttributeTuning` settings for first records are gone, and so are
+  Python's `first_of_batch=` of `Keeper`, `Schema.with_first_of_batch` and `for_first_of_batch`, `Decider.is_first_of_batch`,
+  `OpenRecord.is_first_of_batch`, `record_first_of_batch_promise`, `first_of_batch_promise_of` and the `first_of_batch`
+  key of a keeper's choice, and the C entries `gil_open_record_is_first_of_batch`, `gil_decider_is_first_of_batch`,
+  `gil_schema_with_first_of_batch`, `gil_schema_for_first_of_batch` and `gil_tuning_promise_first_of_batch`; the options
+  JSON `"first_of_batch"` is refused as an unknown field. It had no user in the versions that carried it. **Stored
+  data**: a schema or a tuning the versions that carried it wrote names `first_of_batch` (and a tuning the five
+  first-record settings) with nothing set; that still reads, as left out. One that holds thresholds for first records is
+  refused, saying so. `OpenRecord::with_batch` stays: the batch goes on the saved record. **To migrate**: choose and
+  promise the first records apart yourself, with `usage` over their records.
 - **The experimental restart on a new edition is removed.** `keeper::Keep::restart_on_form_version` and
   `keeper::Keeper::form_version` are gone, and so are Python's `restart_on_form_version=` of `Keeper`,
   `Keeper.form_version` and the `form_version` key of its choice; the options JSON `"restart_on_form_version"` is

@@ -18,7 +18,7 @@ public sealed class Keeper : IDisposable
 
     /// <summary>A keeper of <paramref name="schema"/> with nothing settled, choosing as <paramref name="options"/>
     /// says (its target, fewest answers, counted kinds, rule, threads and the experimental
-    /// <see cref="SelectionOptions.FirstOfBatch"/>; <see cref="SelectionOptions.Decisions"/> and
+    /// <see cref="SelectionOptions.WatchRealized"/>; <see cref="SelectionOptions.Decisions"/> and
     /// <see cref="SelectionOptions.TypedLongest"/> are not used). The thresholds <paramref name="schema"/> holds stand
     /// until the first <see cref="Rechoose"/>.</summary>
     /// <exception cref="ArgumentException">The options are out of range.</exception>
@@ -177,11 +177,4 @@ public sealed record KeeperChoice(
     Tuning Tuning,
     IReadOnlyDictionary<string, LayerThresholds> Chosen,
     IReadOnlyDictionary<string, LayerThresholds> Coarse,
-    IReadOnlyList<DecisionRecord>? Decisions = null)
-{
-    /// <summary>Each attribute's thresholds for the first records of batches, when the keeper chooses them apart
-    /// (<see cref="SelectionOptions.FirstOfBatch"/>); empty otherwise.</summary>
-    [Experimental(Stability.FirstOfBatch, UrlFormat = Stability.Url)]
-    public IReadOnlyDictionary<string, LayerThresholds> FirstOfBatch { get; init; } =
-        System.Collections.ObjectModel.ReadOnlyDictionary<string, LayerThresholds>.Empty;
-}
+    IReadOnlyList<DecisionRecord>? Decisions = null);

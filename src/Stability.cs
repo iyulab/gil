@@ -32,12 +32,6 @@ internal static class Stability
     public const string Asking = "GIL0005";
 
     /// <summary>
-    /// The first record of a batch (package <c>Gil</c>): thresholds and promises chosen apart for a record whose batch has
-    /// no settled record yet, and answering such a record at them.
-    /// </summary>
-    public const string FirstOfBatch = "GIL0006";
-
-    /// <summary>
     /// Watching the realized precision (package <c>Gil</c>): a keeper that says, as a stale reason, when the answers whose
     /// rightness came back stopped keeping the promise.
     /// </summary>
