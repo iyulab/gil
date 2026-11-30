@@ -195,16 +195,14 @@ that names no batch always is, so with no batches named it answers as before. On
 of a quarter, the first records' own lookups held no threshold to the target, so they went unanswered, while the later
 records were answered at thresholds chosen on theirs.
 
-When a form's code lists change meaning, give the keeper `Keep { restart_on_form_version: true, .. }` (experimental) and
-name each record's edition in `Record::form_version`: a record under a new edition starts the keeper again from nothing
-— the records before it leave the decider and the replays, the thresholds chosen on them leave the schema, records of an
-edition left behind are not taken, and `Keeper::form_version` says which edition is kept. On public food inspections
+When a form's code lists change meaning, name each record's edition in `Record::form_version`
+and start a new `Keeper` and decider from the records of the new edition. On public food inspections
 across a revision that renumbered the violation codes, a memory carried over promised 0.94 for the first thousand
 records after it and was 0.44 right, and 120,000 records later still answered 0.52 of lookups against 0.81 for one
 started anew; on public workplace injury reports across a classification edition that replaced the injury codes, a
 memory carried over promised 0.87 for the first thousand records and was 0.01 right, and 23 months later still answered
 0.005 of lookups against 0.08 for one started anew; on public injury reports across an edition that changed no code,
-starting anew answered 0.63 times as many over the first five thousand. Name a new edition only when a value comes to
+starting anew answered 0.63 times as many over the first five thousand. Start anew only when a value comes to
 mean something else.
 
 When nobody names the edition, the settlements still show it: the memory answers with codes whose meaning changed, and
@@ -212,9 +210,9 @@ the answers come back corrected. Give the keeper `Keep { watch_realized: true, .
 says so before any other reason — `Stale::Realized` names the attribute when, of its last `REALIZED_WINDOW` (100)
 answers whose rightness came back (accepted, corrected, or checked against the answer in view), fewer were right than
 the target less `REALIZED_MARGIN` (0.15). It needs the settlement kinds; records settled with none, or filled by the
-host, leave it silent. Choosing again does not mend a revision: name the new edition. On public food inspections and
+host, leave it silent. Choosing again does not mend a revision: start a keeper on the new edition's records. On public food inspections and
 public workplace injury reports, a window of 100 at a target of 0.9 fell under 0.75 within 54 and 163 records of the
-revision, with no edition named; on thirteen public streams with no revision it never did. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before naming an edition.
+revision, with no new edition started; on thirteen public streams with no revision it never did. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before starting anew.
 
 Answers never offer a value no record settled yet, so where new values keep coming the answers stay right and fewer
 records are answered.

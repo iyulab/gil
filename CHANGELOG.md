@@ -9,6 +9,12 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ### Breaking
 
+- **The experimental restart on a new edition (`GIL0007`) is removed.** `SelectionOptions.RestartOnFormVersion` and
+  `KeeperChoice.FormVersion` are gone, and the options JSON `"restart_on_form_version"` is refused as an unknown field.
+  It had no user in the versions that carried it. `Record.FormVersion` stays: it is still read and written as a record's
+  edition. Thresholds, promises and a tuning's fingerprints are unchanged. **To migrate**: where a revision changes what
+  the codes mean, make a new `Keeper` and `Decider` from the records of the new edition yourself — split the records by
+  `Record.FormVersion`.
 - **The experimental similar elements (`GIL0013`) are removed.** `AttributeDefinition.SimilarElements`,
   `Keeper.SimilarElements` and the `ElementAnswer` record are gone, the native entry `gil_keeper_similar_elements` is no
   longer exported, and a schema JSON that sets `similar_elements` is refused as an unknown field. It had no user in the

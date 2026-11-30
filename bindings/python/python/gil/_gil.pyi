@@ -153,7 +153,6 @@ class Keeper:
         rule: str = "every_band",
         threads: int | None = None,
         first_of_batch: bool = False,
-        restart_on_form_version: bool = False,
         watch_realized: bool = False,
         uncounted_batches: list[str] | None = None,
     ) -> Keeper: ...
@@ -171,9 +170,6 @@ class Keeper:
 
     def counted(self) -> int:
         """How many of the settled records the choice counts — those outside the uncounted batches."""
-
-    def form_version(self) -> str | None:
-        """The edition of the code lists the keeper keeps records of, or `None`. Experimental."""
 
     def rechoose(self, decisions: bool = False) -> tuple[str, str | None]:
         """Chooses again; returns the choice as JSON and, when `decisions` is true, the decision records of the records

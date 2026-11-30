@@ -227,32 +227,30 @@ keeper chooses the first records' thresholds on their own lookups and the rest o
 in the decider (`is_first_of_batch`) is answered at them, its promise `gil.first_of_batch_promise_of(...)`. A record
 that names no batch always counts as a first record, so with no batches named it answers as before.
 
-When a form's code lists change meaning, make the keeper with `gil.Keeper(schema, ..., restart_on_form_version=True)`
-(experimental) and name each record's edition in its `form_version`: a record under a new edition starts the keeper
-again from nothing — what came before leaves the decider, the replays and `keeper.schema`, records of an edition left
-behind are not taken, and `keeper.form_version` says which edition is kept. On public food inspections across a revision
+When a form's code lists change meaning, name each record's edition in its `form_version` and start a new `gil.Keeper`
+and decider from the records of the new edition. On public food inspections across a revision
 that renumbered the violation codes, a memory carried over promised 0.94 for the first thousand records after it and was
 0.44 right, and 120,000 records later still answered 0.52 of lookups against 0.81 for one started anew; on public
 workplace injury reports across a classification edition that replaced the injury codes, a memory carried over promised
 0.87 for the first thousand records and was 0.01 right, and 23 months later still answered 0.005 of lookups against 0.08
 for one started anew; on public injury reports across an edition that changed no code, starting anew answered 0.63 times
-as many over the first five thousand. Name a new edition only when a value comes to mean something else.
+as many over the first five thousand. Start anew only when a value comes to mean something else.
 
 When nobody names the edition, the settlements still show it: the memory answers with codes whose meaning changed, and
 the answers come back corrected. Make the keeper with `watch_realized=True` (experimental) and `keeper.stale()` says so
 before any other reason — `{"realized": {"attribute": ..., "right": ..., "judged": 100}}` when, of an attribute's last
 100 answers whose rightness came back (accepted, corrected, or checked against the answer in view), fewer were right
 than the target less 0.15. It needs the settlement kinds; records settled with none, or filled by the host, leave it
-silent. Choosing again does not mend a revision: name the new edition. On public food inspections and public workplace
+silent. Choosing again does not mend a revision: start a keeper on the new edition's records. On public food inspections and public workplace
 injury reports, a window of 100 at a target of 0.9 fell under 0.75 within 54 and 163 records of the revision, with no
-edition named; on thirteen public streams with no revision it never did. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before naming an edition.
+new edition started; on thirteen public streams with no revision it never did. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before starting anew.
 
 The alarm is advice, not a demotion. It names the attribute but not the cause — a changed meaning and a run of mistyped
 entries raise it alike — and it takes no trust away: an answer already trusted keeps its promise, and keeps being offered
-as trusted, until the memory has learned the new settlements or the new edition is named. In a made-up stream where one
+as trusted, until the memory has learned the new settlements or a keeper is started on the new edition. In a made-up stream where one
 attribute's values changed meaning, trusted answers for it went on being wrong for about a hundred more records after the
 alarm. A host that wants a stronger response acts on `keeper.stale()` itself: stop showing the attribute's answers as
-trusted, or name the edition.
+trusted, or start anew on the new edition.
 
 Answers never offer a value no record settled yet, so where new values keep coming the answers stay right and fewer
 records are answered.

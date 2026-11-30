@@ -18,7 +18,7 @@ public sealed class Keeper : IDisposable
 
     /// <summary>A keeper of <paramref name="schema"/> with nothing settled, choosing as <paramref name="options"/>
     /// says (its target, fewest answers, counted kinds, rule, threads and the experimental
-    /// <see cref="SelectionOptions.FirstOfBatch"/> and <see cref="SelectionOptions.RestartOnFormVersion"/>; <see cref="SelectionOptions.Decisions"/> and
+    /// <see cref="SelectionOptions.FirstOfBatch"/>; <see cref="SelectionOptions.Decisions"/> and
     /// <see cref="SelectionOptions.TypedLongest"/> are not used). The thresholds <paramref name="schema"/> holds stand
     /// until the first <see cref="Rechoose"/>.</summary>
     /// <exception cref="ArgumentException">The options are out of range.</exception>
@@ -89,8 +89,7 @@ public sealed class Keeper : IDisposable
     /// order. One settled before the last a replay has gone through has the next choice go on from where the records
     /// before it ended: the first time it happens the keeper replays from the start and keeps checkpoints on the way,
     /// and from then on a late record costs the replay of the records settled after it. The choice is the same either
-    /// way. With <see cref="SelectionOptions.RestartOnFormVersion"/>, a record under a new edition starts the keeper again from
-    /// nothing before it is taken.</summary>
+    /// way.</summary>
     /// <exception cref="ArgumentException">A record keeps an attribute where its kind does not belong.</exception>
     public void Settle(Decider decider, SettledRecords records)
     {
@@ -185,10 +184,4 @@ public sealed record KeeperChoice(
     [Experimental(Stability.FirstOfBatch, UrlFormat = Stability.Url)]
     public IReadOnlyDictionary<string, LayerThresholds> FirstOfBatch { get; init; } =
         System.Collections.ObjectModel.ReadOnlyDictionary<string, LayerThresholds>.Empty;
-
-    /// <summary>The edition of the code lists the keeper keeps records of, when it restarts on a new one
-    /// (<see cref="SelectionOptions.RestartOnFormVersion"/>) — the last one a record named; null until a record names
-    /// one, and always otherwise.</summary>
-    [Experimental(Stability.FormVersion, UrlFormat = Stability.Url)]
-    public string? FormVersion { get; init; }
 }

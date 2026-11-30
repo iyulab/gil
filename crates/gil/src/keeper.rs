@@ -14,20 +14,16 @@
 //! The decider stays the host's, so that records being filled in ([`crate::open_record::OpenRecord`]) use it as before;
 //! give the keeper the same decider every time.
 //!
-//! Experimental: a keeper told to ([`Keep::restart_on_form_version`]) starts again from nothing when a record arrives
-//! under a new edition of the code lists ([`Record::form_version`]) — the records before it leave the decider and the
-//! replays, and the thresholds chosen on them leave the schema.
-//!
 //! Experimental: a keeper told to ([`Keep::watch_realized`]) says when the answers stopped keeping the promise
 //! ([`Stale::Realized`]) — of the last [`REALIZED_WINDOW`] answers whose rightness came back, fewer right than the
 //! target less [`REALIZED_MARGIN`]. It is what a revision nobody named looks like from inside: the memory answers with
-//! codes whose meaning changed, and the settlements say so. Choosing again does not mend it; naming the new edition does.
+//! codes whose meaning changed, and the settlements say so. Choosing again does not mend it; a keeper started on the new edition's records does.
 //!
 //! What it keeps is the choosing and the promise. Whether to check answers again, how often and where to send them stay
 //! with the host. Nothing is stored outside the process: a keeper made at start-up replays the saved records once, from
 //! the start.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::decider::Decider;
 use crate::decision_record::DecisionRecord;
@@ -63,21 +59,12 @@ pub struct Keep {
     /// held to the target on their own. False chooses one set of thresholds for every record, and leaves none for the
     /// first records on the schema.
     pub first_of_batch: bool,
-    /// Experimental. Whether a record under a new edition of the code lists ([`Record::form_version`] — new only when a
-    /// value comes to mean something else) starts the keeper again from nothing: the records settled before it leave
-    /// the decider and the replays, the thresholds chosen on them leave the schema, and records still arriving under an
-    /// edition left behind are not taken. Carried across a renumbering, a memory answers with codes whose meaning
-    /// changed, and a promise chosen on the old edition does not hold on the new. A record that names no edition is
-    /// taken as of the current one; the first edition named starts nothing. False keeps every record whatever its
-    /// edition.
-    pub restart_on_form_version: bool,
     /// Experimental. Whether [`Keeper::stale`] also says when the answers stopped keeping the promise
     /// ([`Stale::Realized`]): of the last [`REALIZED_WINDOW`] answers of an attribute whose rightness came back —
     /// accepted (right), corrected (wrong), checked (right when the check agrees with the answer in view) — fewer than
     /// the target less [`REALIZED_MARGIN`] were right. It needs the settlement kinds: records settled with none, or
     /// filled by the host, leave it silent. The reason stands while the window stays below; choosing again does not mend
-    /// a revision of the code lists, naming the new edition ([`Keep::restart_on_form_version`]) does. False never says
-    /// it.
+    /// a revision of the code lists, a keeper started on the new edition's records does. False never says it.
     pub watch_realized: bool,
 }
 
@@ -98,7 +85,6 @@ impl Keep {
             uncounted_batches: Vec::new(),
             rule: ThresholdRule::EveryBand,
             first_of_batch: false,
-            restart_on_form_version: false,
             watch_realized: false,
         }
     }
@@ -250,7 +236,7 @@ impl Replay {
 }
 
 /// The part of `record` a keeper keeps: what its replays and its realized-precision watch read — the values, how and when
-/// they were settled, the check probabilities, the arrival order, batch and edition, and the answer kept on the record (a
+/// they were settled, the check probabilities, the arrival order, batch, and the answer kept on the record (a
 /// check is judged against it). What only a caller's own counts read — the layers, promises and scores in view, the
 /// times, the settlers and whether the promise was displayed — is left with the caller.
 fn kept(record: &Record) -> Record {
@@ -264,7 +250,6 @@ fn kept(record: &Record) -> Record {
         arrival: record.arrival.clone(),
         batch: record.batch.clone(),
         suggested: record.suggested.clone(),
-        form_version: record.form_version.clone(),
         ..Record::default()
     }
 }
@@ -291,8 +276,6 @@ pub struct Keeper {
     first: BTreeMap<String, LayerThresholds>,
     coarse: BTreeMap<String, LayerThresholds>,
     tuning: Tuning,
-    form_version: Option<String>,
-    left: BTreeSet<String>,
 }
 
 // The claim above, kept by the compiler: a field that is not `Sync` fails the build here.
@@ -325,8 +308,6 @@ impl Keeper {
             first: BTreeMap::new(),
             coarse: BTreeMap::new(),
             tuning,
-            form_version: None,
-            left: BTreeSet::new(),
         };
         keeper.restart();
         keeper
@@ -382,12 +363,6 @@ impl Keeper {
         self.replays.keys().map(String::as_str)
     }
 
-    /// Experimental. The edition of the code lists the keeper keeps records of ([`Keep::restart_on_form_version`]) — the
-    /// last one a record named; `None` until a record names one, and always when the keeper does not restart.
-    pub fn form_version(&self) -> Option<&str> {
-        self.form_version.as_deref()
-    }
-
     /// How many records were settled, a record settled again counting again.
     pub fn settled(&self) -> usize {
         self.records.len()
@@ -408,36 +383,12 @@ impl Keeper {
     /// keeps its own copy of what its replays and watch read of them (not what was in view beyond the answer, the promises,
     /// scores, times or settlers), so the caller need not keep its own. Records may
     /// come in any order; one settled before the last a replay has gone through has the next choice replay from the
-    /// last checkpoint before it ([`Keeper::rechoose_with`]). With [`Keep::restart_on_form_version`], a record under a new edition starts the keeper again
-    /// from nothing before it is taken — what came before it, in this call or earlier, is forgotten.
+    /// last checkpoint before it ([`Keeper::rechoose_with`]).
     pub fn settle(&mut self, decider: &mut Decider, records: &[Record]) {
-        if !self.keep.restart_on_form_version {
-            decider.rebuild(&self.schema, records);
-            let from = self.records.len();
-            self.counted += records.iter().filter(|r| self.counts(r)).count();
-            self.records.extend(records.iter().map(kept));
-            self.put_in_order(from);
-            return;
-        }
-        let mut taken: Vec<Record> = Vec::with_capacity(records.len());
-        for record in records {
-            match record.form_version.as_deref() {
-                Some(edition) if self.left.contains(edition) => continue,
-                Some(edition) if self.form_version.as_deref().is_some_and(|e| e != edition) => {
-                    taken.clear();
-                    self.begin(decider, edition);
-                }
-                Some(edition) if self.form_version.is_none() => {
-                    self.form_version = Some(edition.to_owned());
-                }
-                _ => {}
-            }
-            taken.push(record.clone());
-        }
-        decider.rebuild(&self.schema, &taken);
+        decider.rebuild(&self.schema, records);
         let from = self.records.len();
-        self.counted += taken.iter().filter(|r| self.counts(r)).count();
-        self.records.extend(taken.iter().map(kept));
+        self.counted += records.iter().filter(|r| self.counts(r)).count();
+        self.records.extend(records.iter().map(kept));
         self.put_in_order(from);
     }
 
@@ -478,41 +429,6 @@ impl Keeper {
             self.checkpointing = true;
         }
         self.order = merged;
-    }
-
-    /// Starts again from nothing under `edition`: the records settled so far leave `decider` and the replays, their
-    /// edition is left behind, and the thresholds chosen on them leave the schema.
-    fn begin(&mut self, decider: &mut Decider, edition: &str) {
-        let ids: BTreeSet<String> = self.records.drain(..).map(|r| r.id).collect();
-        self.counted = 0;
-        self.order.clear();
-        self.changed = usize::MAX;
-        for id in &ids {
-            decider.remove(&self.schema, id);
-        }
-        if let Some(previous) = self.form_version.replace(edition.to_owned()) {
-            self.left.insert(previous);
-        }
-        let mut schema = self.schema.clone();
-        for attribute in self.replays.keys() {
-            schema = schema.derived(attribute, |a| {
-                a.key_threshold = None;
-                a.memory_threshold = None;
-                a.memory_floor = None;
-                a.first_of_batch = None;
-                if let Some(level) = a.coarse.as_mut() {
-                    level.key_threshold = None;
-                    level.memory_threshold = None;
-                    level.memory_floor = None;
-                }
-            });
-        }
-        self.schema = schema;
-        self.chosen.clear();
-        self.first.clear();
-        self.coarse.clear();
-        self.tuning = Tuning::capture(&self.schema, 0, &self.keep.choice(), self.keep.rule);
-        self.restart();
     }
 
     /// Takes a record the host deleted out of `decider` ([`Decider::remove`]) and out of the records; the next choice
@@ -1611,10 +1527,8 @@ mod tests {
                     } else {
                         Vec::new()
                     },
-                    // These two do not change what is chosen: they take turns across the combinations. Records here
-                    // name no edition, so restarting is asked for and never happens.
+                    // This one does not change what is chosen: it takes turns across the combinations.
                     watch_realized: (n + usize::from(flags)) % 2 == 0,
-                    restart_on_form_version: flags % 3 == 0,
                     ..Keep::new(0.8)
                 };
                 let uncounted = |r: &Record| {

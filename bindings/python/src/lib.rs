@@ -495,8 +495,8 @@ struct Keeper {
 }
 
 /// A keeper's choice as JSON: `{"tuning": …, "chosen": {attribute: thresholds, …}, "coarse": {attribute: thresholds, …},
-/// "first_of_batch": {attribute: thresholds, …}, "form_version": …}` — `coarse` for the attributes with a coarse level,
-/// `first_of_batch` when the keeper chooses the first records of batches apart, `form_version` the edition it keeps.
+/// "first_of_batch": {attribute: thresholds, …}}` — `coarse` for the attributes with a coarse level,
+/// `first_of_batch` when the keeper chooses the first records of batches apart.
 fn keeper_json(keeper: &gil::keeper::Keeper) -> String {
     let chosen: serde_json::Map<String, Value> = keeper
         .attributes()
@@ -536,7 +536,6 @@ fn keeper_json(keeper: &gil::keeper::Keeper) -> String {
         "chosen": chosen,
         "coarse": coarse,
         "first_of_batch": first,
-        "form_version": keeper.form_version(),
     })
     .to_string()
 }
@@ -545,7 +544,7 @@ fn keeper_json(keeper: &gil::keeper::Keeper) -> String {
 impl Keeper {
     /// A keeper of the schema with nothing settled, choosing for every decided attribute that takes one value.
     #[new]
-    #[pyo3(signature = (schema_json, target_precision, minimum_answered, counting=None, rule="every_band", threads=None, first_of_batch=false, restart_on_form_version=false, watch_realized=false, uncounted_batches=None))]
+    #[pyo3(signature = (schema_json, target_precision, minimum_answered, counting=None, rule="every_band", threads=None, first_of_batch=false, watch_realized=false, uncounted_batches=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         schema_json: &str,
@@ -555,7 +554,6 @@ impl Keeper {
         rule: &str,
         threads: Option<usize>,
         first_of_batch: bool,
-        restart_on_form_version: bool,
         watch_realized: bool,
         uncounted_batches: Option<Vec<String>>,
     ) -> PyResult<Self> {
@@ -571,7 +569,6 @@ impl Keeper {
             uncounted_batches: batches(uncounted_batches),
             rule,
             first_of_batch,
-            restart_on_form_version,
             watch_realized,
         };
         let inner = guarded(|| {
@@ -627,11 +624,6 @@ impl Keeper {
     /// counted on.
     fn counted(&self) -> usize {
         self.inner.counted()
-    }
-
-    /// The edition of the code lists the keeper keeps records of, or `None`. Experimental.
-    fn form_version(&self) -> Option<String> {
-        self.inner.form_version().map(str::to_owned)
     }
 
     /// Chooses again; returns the choice as JSON and, when `decisions` is true, the decision records of the records

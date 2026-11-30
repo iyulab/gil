@@ -1030,7 +1030,6 @@ class KeeperChoice(TypedDict, total=False):
     chosen: dict[str, LayerThresholds]
     coarse: dict[str, LayerThresholds]
     first_of_batch: dict[str, LayerThresholds]
-    form_version: str | None
     decisions: list[DecisionRecord]
 
 
@@ -1055,18 +1054,11 @@ class Keeper:
     Experimental: ``uncounted_batches`` is as for :func:`select_layers` — set it before the first record goes in; a keeper
     does not go back over records it has replayed.
 
-    Experimental: with ``restart_on_form_version``, a record under a new edition of the code lists (its
-    ``form_version`` — new only when a value comes to mean something else) starts the keeper again from nothing: the
-    records settled before it leave the decider and the replays, the thresholds chosen on them leave :attr:`schema`,
-    and records still arriving under an edition left behind are not taken. A record that names no edition is taken as
-    of the current one; the first edition named starts nothing. :attr:`form_version` is the edition kept.
-
     Experimental: with ``watch_realized``, :meth:`stale` also says when the answers stopped keeping the promise —
     ``{"realized": {"attribute": ..., "right": ..., "judged": 100}}`` once fewer of an attribute's last 100 answers
     whose rightness came back (accepted, corrected, or checked against the answer in view) were right than the target
     less 0.15. It needs the settlement kinds; records settled with none, or filled by the host, leave it silent.
-    Choosing again does not mend a revision of the code lists; naming the new edition (``restart_on_form_version``)
-    does.
+    Choosing again does not mend a revision of the code lists; a keeper started on the new edition's records does.
     """
 
     __slots__ = ("_inner",)
@@ -1080,7 +1072,6 @@ class Keeper:
         rule: Literal["every_band", "pooled"] = "every_band",
         threads: int | None = None,
         first_of_batch: bool = False,
-        restart_on_form_version: bool = False,
         watch_realized: bool = False,
         uncounted_batches: Iterable[str] | None = None,
     ) -> None:
@@ -1092,7 +1083,6 @@ class Keeper:
             rule,
             threads,
             first_of_batch,
-            restart_on_form_version,
             watch_realized,
             None if uncounted_batches is None else list(uncounted_batches),
         )
@@ -1128,12 +1118,6 @@ class Keeper:
         """How many of :attr:`settled` the choice counts — those outside ``uncounted_batches`` — and what :meth:`stale`
         counts a tenth of; with no uncounted batch it is :attr:`settled`. Experimental, as ``uncounted_batches``."""
         return self._inner.counted()
-
-    @property
-    def form_version(self) -> str | None:
-        """The edition of the code lists the keeper keeps records of — the last one a record named — or ``None`` until
-        one does, and always when the keeper does not restart. Experimental."""
-        return self._inner.form_version()
 
     def rechoose(self, decisions: bool = False) -> KeeperChoice:
         """Chooses every attribute's thresholds again on all the records settled — replaying only those settled since

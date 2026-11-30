@@ -38,12 +38,6 @@ internal static class Stability
     public const string FirstOfBatch = "GIL0006";
 
     /// <summary>
-    /// A new edition of the code lists (package <c>Gil</c>): a keeper that starts again from nothing when a record arrives
-    /// under a new <c>Record.FormVersion</c>.
-    /// </summary>
-    public const string FormVersion = "GIL0007";
-
-    /// <summary>
     /// Watching the realized precision (package <c>Gil</c>): a keeper that says, as a stale reason, when the answers whose
     /// rightness came back stopped keeping the promise.
     /// </summary>

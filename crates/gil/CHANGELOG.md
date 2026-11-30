@@ -8,6 +8,13 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 ### Breaking
 
+- **The experimental restart on a new edition is removed.** `keeper::Keep::restart_on_form_version` and
+  `keeper::Keeper::form_version` are gone, and so are Python's `restart_on_form_version=` of `Keeper`,
+  `Keeper.form_version` and the `form_version` key of its choice; the options JSON `"restart_on_form_version"` is
+  refused as an unknown field. It had no user in the versions that carried it. `Record::form_version` stays: it is still
+  read and written as a record's edition. Thresholds, promises and a tuning's fingerprints are unchanged. **To
+  migrate**: where a revision changes what the codes mean, make a new keeper and decider from the records of the new
+  edition yourself — split the records by `Record::form_version`.
 - **The experimental similar elements are removed.** `schema::Attribute::similar_elements`,
   `keeper::Keeper::similar_elements`, `keeper::ElementAnswer`, `decider::Decider::similar_elements`,
   `decider::ElementShare`, `replay::select_similar_elements`, `similar_vote::element_shares`, `elements_of`,

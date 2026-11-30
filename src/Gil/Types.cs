@@ -136,20 +136,11 @@ public sealed record SelectionOptions(double TargetPrecision, int MinimumAnswere
     [Experimental(Stability.FirstOfBatch, UrlFormat = Stability.Url)]
     public bool FirstOfBatch { get; init; }
 
-    /// <summary>The keeper's only: whether a record under a new edition of the code lists (<see cref="Record.FormVersion"/>
-    /// — new only when a value comes to mean something else) starts the keeper again from nothing: the records settled
-    /// before it leave the decider and the replays, the thresholds chosen on them leave the schema, and records still
-    /// arriving under an edition left behind are not taken. Carried across a renumbering, a memory answers with codes
-    /// whose meaning changed, and a promise chosen on the old edition does not hold on the new. A record that names no
-    /// edition is taken as of the current one; the first edition named starts nothing.</summary>
-    [Experimental(Stability.FormVersion, UrlFormat = Stability.Url)]
-    public bool RestartOnFormVersion { get; init; }
-
     /// <summary>The keeper's only: whether <see cref="Keeper.Stale"/> also says when the answers stopped keeping the
     /// promise (<see cref="Gil.Stale.Realized"/>) — of an attribute's last 100 answers whose rightness came back
     /// (accepted, corrected, or checked against the answer in view), fewer right than the target less 0.15. It needs the
     /// settlement kinds; records settled with none, or filled by the host, leave it silent. Choosing again does not mend
-    /// a revision of the code lists; naming the new edition (<see cref="RestartOnFormVersion"/>) does.</summary>
+    /// a revision of the code lists; a keeper started on the new edition's records does.</summary>
     [Experimental(Stability.WatchRealized, UrlFormat = Stability.Url)]
     public bool WatchRealized { get; init; }
 }

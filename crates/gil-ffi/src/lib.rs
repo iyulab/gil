@@ -1056,8 +1056,7 @@ pub unsafe extern "C" fn gil_decider_is_first_of_batch(
 /// when left out), `rule` (`every_band`, the default, or `pooled` — the layers' selection only), `decisions` (whether to keep
 /// the decision records of the replay — the layers' and the coarse level's selections), `typed_longest` (the key
 /// attributes' selection: count typing up to that many characters), experimental and the keeper's only,
-/// `first_of_batch` (choose and promise the first records of batches apart), `restart_on_form_version` (start again
-/// from nothing when a record arrives under a new edition of the code lists) and `watch_realized` (say, as a stale
+/// `first_of_batch` (choose and promise the first records of batches apart) and `watch_realized` (say, as a stale
 /// reason, when the answers stopped keeping the promise).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1079,8 +1078,6 @@ struct Options {
     threads: usize,
     #[serde(default)]
     first_of_batch: bool,
-    #[serde(default)]
-    restart_on_form_version: bool,
     #[serde(default)]
     watch_realized: bool,
 }
@@ -1675,7 +1672,7 @@ pub unsafe extern "C" fn gil_tuning_stale_carried(
 
 /// A keeper of `schema` with nothing settled, choosing for every decided attribute that takes one value as `options`
 /// says (JSON — `target_precision`, `minimum_answered`, `counting`, `rule`, and `threads` for its replays, as for
-/// `gil_select_layers`, and the experimental `first_of_batch`, `restart_on_form_version` and `watch_realized`),
+/// `gil_select_layers`, and the experimental `first_of_batch` and `watch_realized`),
 /// handed out through `out`. Options out of range are refused as input (`GIL_INVALID_INPUT`).
 ///
 /// # Safety
@@ -1700,7 +1697,6 @@ pub unsafe extern "C" fn gil_keeper_new(
             uncounted_batches: options.uncounted_batches.clone(),
             rule: options.rule,
             first_of_batch: options.first_of_batch,
-            restart_on_form_version: options.restart_on_form_version,
             watch_realized: options.watch_realized,
         };
         let mut keeper = Keeper::new(schema.0.clone(), keep);
@@ -1826,9 +1822,8 @@ pub unsafe extern "C" fn gil_keeper_counted(keeper: *const GilKeeper) -> usize {
 }
 
 /// The keeper's choice as it stands: `{"tuning": …, "chosen": {attribute: thresholds, …}, "coarse": {attribute:
-/// thresholds, …}, "first_of_batch": {…}, "form_version": …}` in the core's `serde` form — `chosen` empty before the
-/// first choice, `coarse` for the attributes with a coarse level, `form_version` the edition the keeper keeps records of
-/// (null when none).
+/// thresholds, …}, "first_of_batch": {…}}` in the core's `serde` form — `chosen` empty before the first choice,
+/// `coarse` for the attributes with a coarse level.
 fn keeper_state(keeper: &Keeper, decisions: Option<Vec<Value>>) -> Value {
     let chosen: serde_json::Map<String, Value> = keeper
         .attributes()
@@ -1868,7 +1863,6 @@ fn keeper_state(keeper: &Keeper, decisions: Option<Vec<Value>>) -> Value {
         "chosen": chosen,
         "coarse": coarse,
         "first_of_batch": first,
-        "form_version": keeper.form_version(),
     });
     if let Some(decisions) = decisions {
         value["decisions"] = Value::Array(decisions);

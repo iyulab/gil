@@ -100,7 +100,6 @@ type may change shape or be removed in any release without a migration note.
 | `GIL0004` | The memory of confirmed answers: `IMemory`, `MemoryMatch`, `LexicalMemory`, `EmbeddingMemory`, `CircuitBreakingMemory` |
 | `GIL0005` | Asking advice in the decision core: `AskPlanner`, `AskAdvice` |
 | `GIL0006` | The first record of a batch in the decision core: thresholds and promises chosen apart for a record whose batch has no settled record yet, and answering it at them |
-| `GIL0007` | A new edition of the code lists in the decision core: a `Keeper` that starts again from nothing when a record arrives under a new `Record.FormVersion` |
 | `GIL0010` | Watching the realized precision in the decision core: a `Keeper` that says, as a stale reason, when the answers stopped keeping the promise (`SelectionOptions.WatchRealized`, `Stale.Realized`) |
 | `GIL0014` | A threshold for a judge outside Gil, chosen from its scores and what people settled (`Replay.SelectScoreThreshold`, `Replay.ScoredDecisions`, `ScoredDecision`, `Record.Scores`) |
 | `GIL0015` | Similar candidates in the decision core: the similar record layer offering, after the value it voted for, the values that drew less of the vote (`AttributeDefinition.SimilarCandidates`) |
@@ -529,25 +528,22 @@ counts as a first record, so with no batches named it answers as before.
 
 When a form's code lists change meaning — a code renumbered, two merged, one split — a memory carried across answers
 with codes whose meaning changed, and a promise chosen on the old edition does not hold on the new. Name the edition in
-`Record.FormVersion` and set `SelectionOptions.RestartOnFormVersion` for the `Keeper` (experimental, `GIL0007`): a
-record under a new edition starts the keeper again from nothing — the records before it leave the decider and the
-replays, the thresholds chosen on them leave the schema, records still arriving under an edition left behind are not
-taken, and `KeeperChoice.FormVersion` says which edition is kept. On public food inspections across a revision that
+`Record.FormVersion` and start a new `Keeper` and `Decider` from the records of the new edition. On public food inspections across a revision that
 renumbered the violation codes, a memory carried over promised 0.94 for the first thousand records after it and was 0.44
 right, and 120,000 records later still answered 0.52 of lookups against 0.81 for one started anew; on public workplace
 injury reports across a classification edition that replaced the injury codes, a memory carried over promised 0.87 for
 the first thousand records and was 0.01 right, and 23 months later still answered 0.005 of lookups against 0.08 for one
 started anew; on public injury reports across an edition that changed no code, starting anew answered 0.63 times as many
-over the first five thousand. Name a new edition only when a value comes to mean something else.
+over the first five thousand. Start anew only when a value comes to mean something else.
 
 When nobody names the edition, the settlements still show it: the memory answers with codes whose meaning changed, and
 the answers come back corrected. Set `SelectionOptions.WatchRealized` for the `Keeper` (experimental, `GIL0010`) and
 `Keeper.Stale()` says so before any other reason — `Stale.Realized` names the attribute when, of its last 100 answers
 whose rightness came back (accepted, corrected, or checked against the answer in view), fewer were right than the target
 less 0.15. It needs the settlement kinds; records settled with none, or filled by the host, leave it silent. Choosing
-again does not mend a revision: name the new edition. On public food inspections and public workplace injury reports, a
-window of 100 at a target of 0.9 fell under 0.75 within 54 and 163 records of the revision, with no edition named; on
-thirteen public streams with no revision it never did. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before naming an edition.
+again does not mend a revision: start a keeper on the new edition's records. On public food inspections and public workplace injury reports, a
+window of 100 at a target of 0.9 fell under 0.75 within 54 and 163 records of the revision, with no new edition started; on
+thirteen public streams with no revision it never did. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before starting anew.
 
 Answers never offer a value no record settled yet, so where new values keep coming the answers stay right and fewer
 records are answered.
