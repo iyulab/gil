@@ -9,6 +9,13 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ### Breaking
 
+- **The experimental similar elements (`GIL0013`) are removed.** `AttributeDefinition.SimilarElements`,
+  `Keeper.SimilarElements` and the `ElementAnswer` record are gone, the native entry `gil_keeper_similar_elements` is no
+  longer exported, and a schema JSON that sets `similar_elements` is refused as an unknown field. It had no user in the
+  versions that carried it. An attribute that takes several values takes no `MemoryThreshold`, as before the setting
+  existed; a schema that never set it, its tuning's fingerprints and every stored tuning read as before. **To
+  migrate**: update the package and its native library together; where you wanted element-by-element answers, rank the
+  values yourself from the records the similar record layer would have voted on.
 - **The experimental value-tails report (`GIL0009`) is removed.** `SelectionOptions.ValueTails`,
   `LayerThresholds.ValueTails`, the `ValueTail` record and `Replay.ValueTailDecisions` are gone, and the options JSON
   `"value_tails"` is refused as an unknown field. It had no user in the versions that carried it. Thresholds, promises

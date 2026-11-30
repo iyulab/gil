@@ -262,25 +262,6 @@ that drew less of the similar record layer's vote follow the value it chose in t
 each scored by its share of the vote — a vote's weight, not a margin and not a promise. The first candidate, its score and its
 trust are as without it; they come besides the answer's usual candidates, not among them.
 
-The similar record layer can answer an attribute that takes several values, element by element (experimental). Give a
-decided attribute `"multiple": True, "similar_elements": True` — it then takes a `memory_threshold`, which a `gil.Keeper`
-chooses — and `keeper.similar_elements(decider, id, attribute, values, sets=None)` gives, for record `id`, a list of
-`{"value", "share", "promise"}`, most shared first. The nearest `similar_votes` settled records other than the record
-itself vote; each element is judged on its own, by the similarity of the voting records that hold it over the similarity
-of all of them. The keeper chooses the threshold on a replay in settlement order, by the rule it uses for a single value,
-counting every element offered as one answer; none stands unless enough elements are offered at the target, and then
-nothing is offered. What `sets` holds for the attribute is not evidence, and asking for an attribute not answered this
-way raises `ValueError`. Off, the default, the attribute, the keeper and the tuning are as they were, to the bit.
-
-The promise is about one element at a time — of the elements offered, that share are among those the record settled — not
-about a whole set being right. The layer stood where the text decides the values: on public medical device event reports
-it offered the elements of the problem-code set (5,249 elements over a judged span of 15,000 records) at a precision of
-0.987 against a target of 0.9, and on public vehicle complaints the components (1,296 elements) at 0.940. Where the text
-does not decide the values — tags on a public question site, the set of adverse reactions on public adverse event
-reports — no threshold stood at a target of 0.9, and the layer offers nothing. Even where it stands it offers few
-elements: a vehicle complaint is shown almost one element, so the layer reads as "add the sure tags and leave the rest to
-a person", not as a way to complete the set.
-
 ```python
 bulk = gil.records({**line, "batch": "import-2026-01"} for line in lines)  # `lines` from the table above, here one import
 thresholds, _ = gil.select_layers(schema, "team", bulk, target_precision=0.8)
@@ -367,8 +348,7 @@ your judge, with the score you will use, on your own settled cases before relyin
 
 An attribute that takes several values — tags — is settled with `sets` and declared with `"multiple": true`. The key
 layer answers it, with the threshold `select_key_fields` chooses; `select_layers` refuses it, since it chooses the
-similar record layer's. That layer answers tags element by element when the attribute also says
-`"similar_elements": true` (experimental, above).
+similar record layer's, and that layer does not answer tags.
 
 ## Answering a record while its values arrive
 

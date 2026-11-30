@@ -50,16 +50,6 @@ pub struct Attribute {
     /// How readily each key attribute's keys are believed; an attribute not named takes 1.
     #[cfg_attr(feature = "serde", serde(default))]
     pub key_concentrations: BTreeMap<String, f64>,
-    /// Experimental. For an attribute that takes several values: whether the similar record layer answers it, by the
-    /// share of the most similar settled records that hold each value ([`crate::decider::Decider::similar_elements`]).
-    /// False, the default, leaves the layer silent, and a schema that leaves it so serializes without the setting. The
-    /// share an element must reach is the attribute's `memory_threshold`, which an attribute that takes several values
-    /// takes only with this set; the promise it keeps is about one element at a time, not about a whole set.
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "std::ops::Not::not")
-    )]
-    pub similar_elements: bool,
     /// Experimental. For a decided attribute that takes one value: how many values the similar record layer offers at
     /// most, ranked by the share of the vote each drew ([`crate::similar_vote::ranking`]). 0, the default, and 1 leave
     /// the layer offering only the value it voted for; with more, the values that drew less come after it as candidates
@@ -115,11 +105,6 @@ pub struct Attribute {
     pub policy: AttributePolicy,
 }
 
-/// Whether the attribute is decided and takes several values.
-fn decided_several(a: &Attribute) -> bool {
-    a.role == AttributeRole::Decided && a.multiple
-}
-
 #[cfg(feature = "serde")]
 fn is_zero(n: &usize) -> bool {
     *n == 0
@@ -145,7 +130,6 @@ impl Attribute {
             depends_on: None,
             key_fields: None,
             key_concentrations: BTreeMap::new(),
-            similar_elements: false,
             similar_candidates: 0,
             key_threshold: None,
             similar_votes: 10,
@@ -297,8 +281,7 @@ impl<'de> serde::Deserialize<'de> for Schema {
 impl Schema {
     /// A schema named `name` with `attributes` in order, checked when it is made: a name, unique attribute names, at least
     /// one decided attribute, and settings that fit their attribute —
-    /// several values only for a decided attribute and then no typed key thresholds, and no memory threshold unless
-    /// the similar record layer answers it by elements ([`Attribute::similar_elements`]), at least one
+    /// several values only for a decided attribute and then no typed key thresholds and no memory threshold, at least one
     /// similar-record vote, a coarse level (with a prefix of at least one, or a table of at least one value and no blank
     /// class) and values to catch only on a decided single-valued attribute, dependencies and key attributes that name
     /// other attributes that are evidence (key attributes among the dependencies when those are given), key
@@ -456,12 +439,7 @@ impl Schema {
                     "attribute '{n}' is observed; only a decided attribute can take several values"
                 ));
             }
-            if a.similar_elements && !decided_several(a) {
-                return Err(format!(
-                    "attribute '{n}' is answered by similar elements, which only a decided attribute that takes several values is"
-                ));
-            }
-            if a.multiple && !a.similar_elements && a.memory_threshold.is_some() {
+            if a.multiple && a.memory_threshold.is_some() {
                 return Err(format!(
                     "attribute '{n}' takes several values; the similar record layer does not answer it, so it takes no memory threshold"
                 ));

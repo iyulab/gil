@@ -172,16 +172,6 @@ class Keeper:
     def counted(self) -> int:
         """How many of the settled records the choice counts — those outside the uncounted batches."""
 
-    def similar_elements(
-        self,
-        decider: Decider,
-        record_id: str,
-        attribute: str,
-        values_json: str,
-        sets_json: str | None = None,
-    ) -> str:
-        """Experimental. The elements of `attribute` the similar record layer offers, as JSON."""
-
     def form_version(self) -> str | None:
         """The edition of the code lists the keeper keeps records of, or `None`. Experimental."""
 

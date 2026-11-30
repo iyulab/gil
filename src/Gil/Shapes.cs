@@ -135,15 +135,6 @@ public sealed record AttributeDefinition(string Name, AttributeRole Role)
     /// <summary>How readily each key attribute's keys are believed; an attribute not named takes 1.</summary>
     public IReadOnlyDictionary<string, double> KeyConcentrations { get; init; } = ReadOnlyDictionary<string, double>.Empty;
 
-    /// <summary>For an attribute that takes several values: whether the similar record layer answers it, by the share of
-    /// the most similar settled records that hold each value (<see cref="Keeper.SimilarElements"/>). False, the default,
-    /// leaves the layer silent. The share an element must reach is <see cref="MemoryThreshold"/>, which an attribute that
-    /// takes several values takes only with this set. The promise it keeps is about one element at a time, not about a
-    /// whole set.</summary>
-    [Experimental(Stability.SimilarElements, UrlFormat = Stability.Url)]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool SimilarElements { get; init; }
-
     /// <summary>For a decided attribute that takes one value: how many values the similar record layer offers at most,
     /// ranked by the share of the vote each drew. 0, the default, and 1 leave the layer offering only the value it voted
     /// for. With more, the values that drew less come after it in the answer's candidates, never trusted, each scored by

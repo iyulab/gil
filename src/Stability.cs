@@ -50,12 +50,6 @@ internal static class Stability
     public const string WatchRealized = "GIL0010";
 
     /// <summary>
-    /// Similar elements in the decision core (package <c>Gil</c>): the similar record layer answering an attribute that
-    /// takes several values, element by element, by the share of the nearest records that hold each.
-    /// </summary>
-    public const string SimilarElements = "GIL0013";
-
-    /// <summary>
     /// A threshold for a judge outside Gil (package <c>Gil</c>): its threshold, answer rate and promise chosen from its
     /// scores and what people settled, with nothing else of the judge known.
     /// </summary>

@@ -8,6 +8,15 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 ### Breaking
 
+- **The experimental similar elements are removed.** `schema::Attribute::similar_elements`,
+  `keeper::Keeper::similar_elements`, `keeper::ElementAnswer`, `decider::Decider::similar_elements`,
+  `decider::ElementShare`, `replay::select_similar_elements`, `similar_vote::element_shares`, `elements_of`,
+  `join_elements` and `ELEMENT_SEPARATOR` are gone, and so are Python's `Keeper.similar_elements` and
+  `gil.ElementAnswer` and the C entry `gil_keeper_similar_elements`; a schema JSON that sets `similar_elements` is refused
+  as an unknown field. It had no user in the versions that carried it. An attribute that takes several values takes no
+  `memory_threshold`, as before the setting existed; a schema that never set it, its tuning's fingerprints and every
+  stored tuning read as before. **To migrate**: build the bindings and the native library together; where you wanted
+  element-by-element answers, rank the values yourself from the records the similar record layer would have voted on.
 - **The experimental value-tails report is removed.** `replay::LayerOptions::value_tails`, `keeper::Keep::value_tails`,
   `replay::LayerThresholds::value_tails`, `replay::ValueTail` and `replay::VALUE_TAIL_DECISIONS` are gone, and so are
   Python's `value_tails=` of `select_layers` and `Keeper`, the `value_tails` key of its results and `gil.ValueTail`; the

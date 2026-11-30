@@ -183,11 +183,6 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "gil_keeper_stale")]
     internal static partial int KeeperStale(KeeperHandle keeper, nuint* resultLen);
 
-    [LibraryImport(Library, EntryPoint = "gil_keeper_similar_elements")]
-    internal static partial int KeeperSimilarElements(
-        KeeperHandle keeper, DeciderHandle decider, Str recordId, Str attribute, Str values, Str sets,
-        nuint* resultLen);
-
     [LibraryImport(Library, EntryPoint = "gil_keeper_settled")]
     internal static partial nuint KeeperSettled(KeeperHandle keeper);
 

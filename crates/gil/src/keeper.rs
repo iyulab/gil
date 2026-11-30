@@ -29,13 +29,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::decider::{Decider, Source};
+use crate::decider::Decider;
 use crate::decision_record::DecisionRecord;
 use crate::key_memory::KeyMemory;
 use crate::lexical_memory::LexicalMemory;
 use crate::replay::{
-    Choice, Counted, ElementState, LayerThresholds, ReplayState, Replaying, ThresholdRule,
-    batch_check, carry_on, carry_on_elements, coarse_layers, element_layers, in_situation, layers,
+    Choice, Counted, LayerThresholds, ReplayState, Replaying, ThresholdRule, batch_check, carry_on,
+    coarse_layers, in_situation, layers,
 };
 use crate::schema::{AttributeRole, Record, Schema, SettlementKind};
 use crate::tuning::{Stale, Tuning};
@@ -86,19 +86,6 @@ pub const REALIZED_WINDOW: usize = 100;
 
 /// Experimental. How far under the target the answers in the window may fall before [`Keep::watch_realized`] says so.
 pub const REALIZED_MARGIN: f64 = 0.15;
-
-/// Experimental. An element of an attribute that takes several values, offered by the similar record layer: its share of
-/// the vote, and the precision promised for an element offered ([`Keeper::similar_elements`]). The promise is about one
-/// element at a time — the share of the elements offered that the record settled — not about a whole set being right.
-#[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct ElementAnswer {
-    pub value: String,
-    /// The similarity of the voting records that hold it over the similarity of all of them, in [0, 1].
-    pub share: f64,
-    /// The precision the chosen threshold promised for the next elements offered; `None` before a choice recorded one.
-    pub promise: Option<f64>,
-}
 
 impl Keep {
     /// Thresholds for `target_precision`, resting on at least ten answers, counting every settlement, by
@@ -262,14 +249,6 @@ impl Replay {
     }
 }
 
-/// An attribute's replay of the similar record layer by elements as it stands: its memory, its answers, and how many of
-/// the keeper's records it has gone through.
-struct ElementReplay {
-    memory: LexicalMemory,
-    state: ElementState,
-    through: usize,
-}
-
 /// The part of `record` a keeper keeps: what its replays and its realized-precision watch read — the values, how and when
 /// they were settled, the check probabilities, the arrival order, batch and edition, and the answer kept on the record (a
 /// check is judged against it). What only a caller's own counts read — the layers, promises and scores in view, the
@@ -291,8 +270,7 @@ fn kept(record: &Record) -> Record {
 }
 
 /// The settled records and the replays the thresholds are chosen on, for the decided attributes of one schema that take
-/// one value — and, experimentally, for those that take several and are answered by similar elements
-/// ([`crate::schema::Attribute::similar_elements`]). A shared reference only reads, so a keeper may be shared across
+/// one value. A shared reference only reads, so a keeper may be shared across
 /// threads while nothing changes it (it is `Sync`); a change takes exclusive access.
 pub struct Keeper {
     schema: Schema,
@@ -309,7 +287,6 @@ pub struct Keeper {
     /// keeper whose records come in order spends nothing on them.
     checkpointing: bool,
     replays: BTreeMap<String, Replay>,
-    elements: BTreeMap<String, ElementReplay>,
     chosen: BTreeMap<String, LayerThresholds>,
     first: BTreeMap<String, LayerThresholds>,
     coarse: BTreeMap<String, LayerThresholds>,
@@ -325,8 +302,7 @@ const _: () = {
 };
 
 impl Keeper {
-    /// A keeper of `schema` with nothing settled, choosing for every decided attribute that takes one value — and,
-    /// experimentally, the memory threshold of every one that takes several and is answered by similar elements. The
+    /// A keeper of `schema` with nothing settled, choosing for every decided attribute that takes one value. The
     /// thresholds `schema` holds stand until the first [`Keeper::rechoose`]; a keeper with nothing chosen is stale as
     /// soon as a record is settled.
     ///
@@ -345,7 +321,6 @@ impl Keeper {
             changed: usize::MAX,
             checkpointing: false,
             replays: BTreeMap::new(),
-            elements: BTreeMap::new(),
             chosen: BTreeMap::new(),
             first: BTreeMap::new(),
             coarse: BTreeMap::new(),
@@ -404,38 +379,7 @@ impl Keeper {
 
     /// The attributes the keeper chooses thresholds for.
     pub fn attributes(&self) -> impl Iterator<Item = &str> {
-        self.replays
-            .keys()
-            .chain(self.elements.keys())
-            .map(String::as_str)
-    }
-
-    /// Experimental. The elements of `attribute`, which takes several values and is answered by similar elements
-    /// ([`crate::schema::Attribute::similar_elements`]), that the similar record layer offers for the record `record`
-    /// ([`Decider::similar_elements`] with the thresholds the keeper last chose), each with the precision the choice
-    /// promised. The promise is about one element at a time, not about a whole set: of the elements offered, that share
-    /// are among those the record settled. Nothing before a choice found a threshold that stands.
-    ///
-    /// # Panics
-    /// As [`Decider::similar_elements`].
-    pub fn similar_elements(
-        &self,
-        decider: &Decider,
-        record: &str,
-        attribute: &str,
-        values: &BTreeMap<String, String>,
-        sets: &BTreeMap<String, Vec<String>>,
-    ) -> Vec<ElementAnswer> {
-        let promise = self.tuning.promise_of(attribute, Source::SimilarRecord);
-        decider
-            .similar_elements(&self.schema, record, attribute, values, sets)
-            .into_iter()
-            .map(|e| ElementAnswer {
-                value: e.value,
-                share: e.share,
-                promise,
-            })
-            .collect()
+        self.replays.keys().map(String::as_str)
     }
 
     /// Experimental. The edition of the code lists the keeper keeps records of ([`Keep::restart_on_form_version`]) — the
@@ -563,9 +507,6 @@ impl Keeper {
                 }
             });
         }
-        for attribute in self.elements.keys() {
-            schema = schema.derived(attribute, |a| a.memory_threshold = None);
-        }
         self.schema = schema;
         self.chosen.clear();
         self.first.clear();
@@ -595,7 +536,6 @@ impl Keeper {
         });
         self.changed = self.changed.min(place);
         self.checkpointing = true;
-        self.restart_elements();
     }
 
     /// Why the last choice no longer stands, or `None` while it does — [`Tuning::stale`] on the records settled, and
@@ -680,14 +620,6 @@ impl Keeper {
                     .restore(fresh, |c| c.through <= changed);
             }
         }
-        if self
-            .elements
-            .values()
-            .any(|r| !self.carries_on(&r.state.last, r.through))
-        {
-            self.restart_elements();
-        }
-
         let choice = self.keep.choice();
         let mut schema = self.schema.clone();
         let mut chosen = BTreeMap::new();
@@ -776,22 +708,6 @@ impl Keeper {
             }
         }
 
-        for (attribute, replay) in &mut self.elements {
-            carry_on_elements(
-                &mut replay.state,
-                &mut replay.memory,
-                &self.schema,
-                attribute,
-                &self.records[replay.through..],
-                choice.counted(),
-            );
-            replay.through = self.records.len();
-            let thresholds = element_layers(&replay.state, choice);
-            let threshold = thresholds.memory.chosen.as_ref().map(|c| c.threshold);
-            schema = schema.derived(attribute, |a| a.memory_threshold = threshold);
-            chosen.insert(attribute.clone(), thresholds);
-        }
-
         let mut tuning =
             Tuning::capture(&schema, self.counted, &self.keep.choice(), self.keep.rule);
         for (attribute, thresholds) in &chosen {
@@ -811,24 +727,8 @@ impl Keeper {
         &self.tuning
     }
 
-    /// Whether the records not yet replayed all come after the last the replay went through.
-    fn carries_on(&self, last: &Option<(i64, String)>, through: usize) -> bool {
-        let Some((at, id)) = last else {
-            return true;
-        };
-        self.records[through..]
-            .iter()
-            .all(|r| (r.settled_at, r.id.as_str()) > (*at, id.as_str()))
-    }
-
     /// Every replay back to the start, with empty memories.
     fn restart(&mut self) {
-        self.restart_replays();
-        self.restart_elements();
-    }
-
-    /// The replays of the attributes that take one value back to the start, with empty memories.
-    fn restart_replays(&mut self) {
         let attributes: Vec<String> = self
             .schema
             .attributes()
@@ -839,24 +739,6 @@ impl Keeper {
         self.replays = attributes
             .into_iter()
             .map(|attribute| (attribute, Replay::new(self.lexical())))
-            .collect();
-    }
-
-    /// The replays by elements back to the start, with empty memories.
-    fn restart_elements(&mut self) {
-        self.elements = self
-            .schema
-            .attributes()
-            .iter()
-            .filter(|a| a.role == AttributeRole::Decided && a.multiple && a.similar_elements)
-            .map(|a| {
-                let replay = ElementReplay {
-                    memory: self.lexical(),
-                    state: ElementState::default(),
-                    through: 0,
-                };
-                (a.name.clone(), replay)
-            })
             .collect();
     }
 
