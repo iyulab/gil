@@ -1408,103 +1408,6 @@ mod tests {
         assert_eq!(keeper.attributes().collect::<Vec<_>>(), ["queue", "team"]);
     }
 
-    /// `records` under the edition `edition`, the second edition renumbering the teams.
-    fn under(records: &[Record], edition: &str) -> Vec<Record> {
-        records
-            .iter()
-            .map(|r| {
-                let mut r = r.clone();
-                if edition == "2" {
-                    let team = r.values["team"].clone();
-                    r.values.insert("team".into(), format!("{team}-2"));
-                }
-                r.id = format!("{}@{edition}", r.id);
-                r.form_version = Some(edition.into());
-                r
-            })
-            .collect()
-    }
-
-    fn answers(decider: &Decider, schema: &Schema, record: &Record) -> String {
-        format!(
-            "{:?}",
-            decider.answer(schema, "probe", &record.values, &BTreeMap::new())
-        )
-    }
-
-    #[test]
-    fn a_new_edition_starts_the_keeper_again_from_its_first_record() {
-        let keep = Keep {
-            restart_on_form_version: true,
-            ..Keep::new(0.8)
-        };
-        let records = settled(600);
-        let old = under(&records[..300], "1");
-        let new = under(&records[300..], "2");
-        let mut keeper = Keeper::new(schema(), keep.clone());
-        let mut decider = decider();
-        keeper.settle(&mut decider, &old[..200]);
-        keeper.rechoose();
-        assert_eq!(keeper.form_version(), Some("1"));
-        assert!(keeper.schema().attribute("team").key_threshold.is_some());
-
-        // The rest of the old edition and the first of the new in one call: the new starts from its first record.
-        let mut batch = old[200..].to_vec();
-        batch.extend_from_slice(&new[..1]);
-        keeper.settle(&mut decider, &batch);
-        assert_eq!(keeper.form_version(), Some("2"));
-        assert_eq!(keeper.settled(), 1);
-        let team = keeper.schema().attribute("team");
-        assert_eq!(
-            (team.key_threshold, team.memory_threshold, team.memory_floor),
-            (None, None, None)
-        );
-        assert!(keeper.chosen("team").is_none());
-        assert_eq!(keeper.stale(), Some(Stale::Settled { chosen: 0, now: 1 }));
-
-        // A record still arriving under the edition left behind is not taken.
-        keeper.settle(&mut decider, &new[1..]);
-        keeper.settle(&mut decider, &old[..5]);
-        keeper.rechoose();
-        assert_eq!(keeper.settled(), new.len());
-        assert_eq!(of(&keeper), from_the_start(&keep, &new));
-
-        // The decider holds the new edition alone.
-        let mut alone = self::decider();
-        alone.rebuild(&schema(), &new);
-        for probe in [&new[0], &new[150], &old[10]] {
-            assert_eq!(
-                answers(&decider, keeper.schema(), probe),
-                answers(&alone, keeper.schema(), probe)
-            );
-        }
-    }
-
-    #[test]
-    fn records_naming_no_edition_or_the_first_one_start_nothing() {
-        let keep = Keep {
-            restart_on_form_version: true,
-            ..Keep::new(0.8)
-        };
-        let records = settled(300);
-        let mut keeper = Keeper::new(schema(), keep.clone());
-        let mut decider = decider();
-        keeper.settle(&mut decider, &records[..100]);
-        keeper.settle(&mut decider, &under(&records[100..200], "1"));
-        keeper.settle(&mut decider, &records[200..]);
-        keeper.rechoose();
-        assert_eq!(keeper.form_version(), Some("1"));
-        assert_eq!(keeper.settled(), 300);
-
-        // Without restarting, editions are kept whatever they say.
-        let mut keeper = Keeper::new(schema(), Keep::new(0.8));
-        let mut decider = self::decider();
-        keeper.settle(&mut decider, &under(&records[..150], "1"));
-        keeper.settle(&mut decider, &under(&records[150..], "2"));
-        assert_eq!(keeper.settled(), 300);
-        assert_eq!(keeper.form_version(), None);
-    }
-
     /// Records whose team answer came back as `kinds` says, in order: `true` accepted, `false` corrected.
     fn judged(from: usize, kinds: &[bool]) -> Vec<Record> {
         kinds
@@ -1798,14 +1701,15 @@ mod tests {
     }
 
     #[test]
-    fn choosing_again_does_not_mend_it_and_a_new_edition_does() {
-        let keep = Keep {
-            restart_on_form_version: true,
-            ..watching()
-        };
-        let mut keeper = Keeper::new(schema(), keep);
+    fn choosing_again_does_not_mend_it() {
+        let mut keeper = Keeper::new(schema(), watching());
         let mut decider = decider();
-        keeper.settle(&mut decider, &under(&judged(0, &window(40)), "1"));
+        keeper.settle(&mut decider, &judged(0, &window(40)));
+        keeper.rechoose();
+        assert!(matches!(
+            keeper.stale(),
+            Some(Stale::Realized { right: 40, .. })
+        ));
         keeper.rechoose();
         assert!(matches!(
             keeper.stale(),
@@ -1819,12 +1723,5 @@ mod tests {
         mended.settle(&mut decider_mended, &judged(REALIZED_WINDOW, &[true; 60]));
         mended.rechoose();
         assert_eq!(mended.stale(), None);
-
-        // Naming the new edition starts the keeper again, and the window with it.
-        keeper.settle(
-            &mut decider,
-            &under(&judged(REALIZED_WINDOW, &[true; 5]), "2"),
-        );
-        assert_eq!(keeper.stale(), Some(Stale::Settled { chosen: 0, now: 5 }));
     }
 }
