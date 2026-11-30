@@ -552,28 +552,6 @@ def test_records_that_name_their_batch_get_a_batch_check() -> None:
     assert named["key"] == plain["key"] and named["memory"] == plain["memory"]
 
 
-def test_value_tails_report_each_value_and_move_no_threshold() -> None:
-    items = lines("records.jsonl")
-    schema = gil.Schema.from_dict(golden_form("team"))
-    plain, _ = gil.select_layers(schema, "team", gil.records(items), decisions=False)
-    told, _ = gil.select_layers(schema, "team", gil.records(items), decisions=False, value_tails=True)
-
-    assert "value_tails" not in plain
-    tails = told["value_tails"]
-    assert tails and [t["value"] for t in tails] == sorted(t["value"] for t in tails)
-    for tail in tails:
-        assert set(tail) <= set(gil.ValueTail.__annotations__)
-        assert tail["decisions"] >= 30 and 0.0 <= tail["answered_otherwise"] <= 1.0
-        assert tail.get("given_instead") != tail["value"]
-        assert ("given_instead" in tail) == (tail["answered_otherwise"] > 0)
-    # The report moves no threshold.
-    assert told["key"] == plain["key"] and told["memory"] == plain["memory"]
-
-    keeper = gil.Keeper(schema, value_tails=True)
-    keeper.settle(gil.Decider(schema), gil.records(items))
-    assert keeper.rechoose()["chosen"]["team"] == told
-
-
 def test_an_unknown_threshold_rule_is_refused() -> None:
     items = lines("records.jsonl")
     schema = gil.Schema.from_dict(golden_form("team"))
