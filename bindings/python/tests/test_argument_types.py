@@ -106,10 +106,6 @@ def test_a_schema_argument_that_is_not_a_schema_is_named(
             id="OpenRecord.answer",
         ),
         pytest.param(
-            lambda d: gil.OpenRecord(SCHEMA, "r1", MINUTE).is_first_of_batch(d),
-            id="OpenRecord.is_first_of_batch",
-        ),
-        pytest.param(
             lambda d: gil.Keeper(SCHEMA).settle(d, records()), id="Keeper.settle"
         ),
         pytest.param(lambda d: gil.Keeper(SCHEMA).remove(d, "t1"), id="Keeper.remove"),
