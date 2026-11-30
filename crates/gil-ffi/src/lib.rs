@@ -1058,8 +1058,7 @@ pub unsafe extern "C" fn gil_decider_is_first_of_batch(
 /// attributes' selection: count typing up to that many characters), experimental and the keeper's only,
 /// `first_of_batch` (choose and promise the first records of batches apart), `restart_on_form_version` (start again
 /// from nothing when a record arrives under a new edition of the code lists) and `watch_realized` (say, as a stale
-/// reason, when the answers stopped keeping the promise), and experimental, the layers' selection's and the keeper's,
-/// `value_tails` (report, value by settled value, how the chosen thresholds answered).
+/// reason, when the answers stopped keeping the promise).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Options {
@@ -1082,8 +1081,6 @@ struct Options {
     first_of_batch: bool,
     #[serde(default)]
     restart_on_form_version: bool,
-    #[serde(default)]
-    value_tails: bool,
     #[serde(default)]
     watch_realized: bool,
 }
@@ -1209,7 +1206,6 @@ pub unsafe extern "C" fn gil_select_layers(
             LayerOptions {
                 rule: options.rule,
                 sink: Some(&mut |r| keep(&mut decisions, r)),
-                value_tails: options.value_tails,
             },
         );
         unsafe { result(&chosen(&thresholds, decisions), result_len) }
@@ -1680,9 +1676,8 @@ pub unsafe extern "C" fn gil_tuning_stale_carried(
 /// A keeper of `schema` with nothing settled, choosing for every decided attribute that takes one value — and, for one
 /// that takes several and is answered by similar elements, its memory threshold — as `options`
 /// says (JSON — `target_precision`, `minimum_answered`, `counting`, `rule`, and `threads` for its replays, as for
-/// `gil_select_layers`, and the experimental `first_of_batch`, `restart_on_form_version`, `value_tails` and
-/// `watch_realized`), handed out
-/// through `out`. Options out of range are refused as input (`GIL_INVALID_INPUT`).
+/// `gil_select_layers`, and the experimental `first_of_batch`, `restart_on_form_version` and `watch_realized`),
+/// handed out through `out`. Options out of range are refused as input (`GIL_INVALID_INPUT`).
 ///
 /// # Safety
 /// `schema` is a live handle; `options` is valid for the call; `out` points to one writable pointer.
@@ -1707,7 +1702,6 @@ pub unsafe extern "C" fn gil_keeper_new(
             rule: options.rule,
             first_of_batch: options.first_of_batch,
             restart_on_form_version: options.restart_on_form_version,
-            value_tails: options.value_tails,
             watch_realized: options.watch_realized,
         };
         let mut keeper = Keeper::new(schema.0.clone(), keep);

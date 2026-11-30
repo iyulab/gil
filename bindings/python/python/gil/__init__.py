@@ -90,7 +90,6 @@ __all__ = [
     "ThresholdReplay",
     "TypedKeyThresholds",
     "TypedLook",
-    "ValueTail",
     "__version__",
     "apply_tuning",
     "capture_tuning",
@@ -180,25 +179,13 @@ class _Layers(TypedDict):
     memory: ThresholdReplay
 
 
-class ValueTail(TypedDict, total=False):
-    """Experimental. How the chosen thresholds answered the latest records settled as one value — see the crate's
-    ``ValueTail``. ``given_instead`` is left out when no other value was given."""
-
-    value: str
-    decisions: int
-    answered_otherwise: float
-    given_instead: str
-
-
 class LayerThresholds(_Layers, total=False):
     """The key layer's replay and the memory layer's, chosen on what the key threshold would not have answered.
 
-    ``batches`` is there only when some of the latest records name their ``batch``; ``value_tails`` only when asked
-    for.
+    ``batches`` is there only when some of the latest records name their ``batch``.
     """
 
     batches: BatchCheck
-    value_tails: list[ValueTail]
 
 
 class TypedKeyThresholds(TypedDict):
@@ -398,7 +385,6 @@ def select_layers(
     decisions: bool = True,
     rule: Literal["every_band", "pooled"] = "every_band",
     threads: int | None = None,
-    value_tails: bool = False,
     uncounted_batches: Iterable[str] | None = None,
 ) -> tuple[LayerThresholds, list[DecisionRecord] | None]:
     """Replays ``records`` and chooses ``attribute``'s key and memory thresholds.
@@ -415,12 +401,6 @@ def select_layers(
     When some of the latest records name their ``batch``, the thresholds carry ``batches`` (``BatchCheck``): the
     precision of thresholds chosen on half of those records and counted on the other half, split by batch and by
     record, with the batches' size, correlation and design effect. It moves no threshold.
-
-    Experimental: with ``value_tails``, the thresholds carry ``value_tails`` — for each value settled on at least 30 of
-    the latest records asked about, how many there were, the share the chosen thresholds answered with another value
-    (``answered_otherwise``) and the value given in its place most often. A promise over the attribute is an average
-    over its values; a value with a large share is a candidate for one the attribute must not miss. It moves no
-    threshold.
 
     ``threads`` caps the threads a similar-record lookup over many records is split among (``None``: as many as the
     machine offers, up to eight; ``1``: none). The choice is the same whatever it is.
@@ -441,7 +421,6 @@ def select_layers(
         decisions,
         rule,
         threads,
-        value_tails,
         None if uncounted_batches is None else list(uncounted_batches),
     )
     out = (
@@ -1093,9 +1072,6 @@ class Keeper:
     and records still arriving under an edition left behind are not taken. A record that names no edition is taken as
     of the current one; the first edition named starts nothing. :attr:`form_version` is the edition kept.
 
-    Experimental: with ``value_tails``, each attribute's thresholds carry ``value_tails`` as :func:`select_layers`'
-    do — counted on the records its value thresholds were chosen on.
-
     Experimental: with ``watch_realized``, :meth:`stale` also says when the answers stopped keeping the promise —
     ``{"realized": {"attribute": ..., "right": ..., "judged": 100}}`` once fewer of an attribute's last 100 answers
     whose rightness came back (accepted, corrected, or checked against the answer in view) were right than the target
@@ -1116,7 +1092,6 @@ class Keeper:
         threads: int | None = None,
         first_of_batch: bool = False,
         restart_on_form_version: bool = False,
-        value_tails: bool = False,
         watch_realized: bool = False,
         uncounted_batches: Iterable[str] | None = None,
     ) -> None:
@@ -1129,7 +1104,6 @@ class Keeper:
             threads,
             first_of_batch,
             restart_on_form_version,
-            value_tails,
             watch_realized,
             None if uncounted_batches is None else list(uncounted_batches),
         )

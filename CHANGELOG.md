@@ -9,6 +9,12 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ### Breaking
 
+- **The experimental value-tails report (`GIL0009`) is removed.** `SelectionOptions.ValueTails`,
+  `LayerThresholds.ValueTails`, the `ValueTail` record and `Replay.ValueTailDecisions` are gone, and the options JSON
+  `"value_tails"` is refused as an unknown field. It had no user in the versions that carried it. Thresholds, promises
+  and a tuning's fingerprints are unchanged. **To migrate**: where you wanted the per-value report, count, per settled
+  value, how many of the latest decisions the thresholds answered with another value yourself from the decision records
+  (`SelectionOptions.Decisions`).
 - **The experimental unseen-mass estimate (`GIL0012`) is removed, and the native library is ABI 8.** `Keeper.UnseenMass` and
   the `UnseenMass` record are gone and the native entry `gil_keeper_unseen_mass` is no longer exported. It had no user in
   the versions that carried it. The library the binding loads must be the one built with it (ABI version 8; a mismatch is

@@ -162,9 +162,8 @@ fn batches(uncounted_batches: Option<Vec<String>>) -> Vec<String> {
     uncounted_batches.unwrap_or_default()
 }
 
-/// `value_tails` reports, value by settled value, how the chosen thresholds answered.
 #[pyfunction]
-#[pyo3(signature = (schema_json, attribute, records, target_precision, minimum_answered, counting=None, decisions=true, rule="every_band", threads=None, value_tails=false, uncounted_batches=None))]
+#[pyo3(signature = (schema_json, attribute, records, target_precision, minimum_answered, counting=None, decisions=true, rule="every_band", threads=None, uncounted_batches=None))]
 #[allow(clippy::too_many_arguments)]
 fn select_layers_json(
     schema_json: &str,
@@ -176,7 +175,6 @@ fn select_layers_json(
     decisions: bool,
     rule: &str,
     threads: Option<usize>,
-    value_tails: bool,
     uncounted_batches: Option<Vec<String>>,
 ) -> PyResult<(String, Option<String>)> {
     let rule = threshold_rule(rule)?;
@@ -201,7 +199,6 @@ fn select_layers_json(
             LayerOptions {
                 rule,
                 sink: Some(&mut |r| push_record(&mut lines, r)),
-                value_tails,
             },
         )
     })?;
@@ -549,7 +546,7 @@ impl Keeper {
     /// A keeper of the schema with nothing settled, choosing for every decided attribute that takes one value - and,
     /// experimentally, the memory threshold of one that takes several and is answered by similar elements.
     #[new]
-    #[pyo3(signature = (schema_json, target_precision, minimum_answered, counting=None, rule="every_band", threads=None, first_of_batch=false, restart_on_form_version=false, value_tails=false, watch_realized=false, uncounted_batches=None))]
+    #[pyo3(signature = (schema_json, target_precision, minimum_answered, counting=None, rule="every_band", threads=None, first_of_batch=false, restart_on_form_version=false, watch_realized=false, uncounted_batches=None))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         schema_json: &str,
@@ -560,7 +557,6 @@ impl Keeper {
         threads: Option<usize>,
         first_of_batch: bool,
         restart_on_form_version: bool,
-        value_tails: bool,
         watch_realized: bool,
         uncounted_batches: Option<Vec<String>>,
     ) -> PyResult<Self> {
@@ -577,7 +573,6 @@ impl Keeper {
             rule,
             first_of_batch,
             restart_on_form_version,
-            value_tails,
             watch_realized,
         };
         let inner = guarded(|| {

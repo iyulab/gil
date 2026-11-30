@@ -44,12 +44,6 @@ internal static class Stability
     public const string FormVersion = "GIL0007";
 
     /// <summary>
-    /// Value tails (package <c>Gil</c>): a layers selection's report, value by settled value, of how the chosen thresholds
-    /// answered.
-    /// </summary>
-    public const string ValueTails = "GIL0009";
-
-    /// <summary>
     /// Watching the realized precision (package <c>Gil</c>): a keeper that says, as a stale reason, when the answers whose
     /// rightness came back stopped keeping the promise.
     /// </summary>

@@ -8,6 +8,13 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 ### Breaking
 
+- **The experimental value-tails report is removed.** `replay::LayerOptions::value_tails`, `keeper::Keep::value_tails`,
+  `replay::LayerThresholds::value_tails`, `replay::ValueTail` and `replay::VALUE_TAIL_DECISIONS` are gone, and so are
+  Python's `value_tails=` of `select_layers` and `Keeper`, the `value_tails` key of its results and `gil.ValueTail`; the
+  options JSON `"value_tails"` is refused as an unknown field. It had no user in the versions that carried it.
+  Thresholds, promises and a tuning's fingerprints are unchanged. **To migrate**: where you wanted the per-value report,
+  count, per settled value, how many of the latest decisions the thresholds answered with another value yourself from
+  the decision records (`select_layers` hands them out).
 - **The experimental unseen-mass estimate is removed, and the C ABI is version 8.** `keeper::Keeper::unseen_mass`,
   `keeper::UnseenMass`, Python's `Keeper.unseen_mass` and the C entry `gil_keeper_unseen_mass` are gone. It had no user in
   the versions that carried it. A binding built for ABI 7 is refused by a library of ABI 8 at its first call. **To

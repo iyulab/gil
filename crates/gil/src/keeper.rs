@@ -36,7 +36,6 @@ use crate::lexical_memory::LexicalMemory;
 use crate::replay::{
     Choice, Counted, ElementState, LayerThresholds, ReplayState, Replaying, ThresholdRule,
     batch_check, carry_on, carry_on_elements, coarse_layers, element_layers, in_situation, layers,
-    value_tails,
 };
 use crate::schema::{AttributeRole, Record, Schema, SettlementKind};
 use crate::tuning::{Stale, Tuning};
@@ -72,9 +71,6 @@ pub struct Keep {
     /// taken as of the current one; the first edition named starts nothing. False keeps every record whatever its
     /// edition.
     pub restart_on_form_version: bool,
-    /// Experimental. Whether each choice reports, value by settled value, how its thresholds answered
-    /// ([`LayerThresholds::value_tails`]) — on the records the value thresholds were chosen on.
-    pub value_tails: bool,
     /// Experimental. Whether [`Keeper::stale`] also says when the answers stopped keeping the promise
     /// ([`Stale::Realized`]): of the last [`REALIZED_WINDOW`] answers of an attribute whose rightness came back —
     /// accepted (right), corrected (wrong), checked (right when the check agrees with the answer in view) — fewer than
@@ -116,7 +112,6 @@ impl Keep {
             rule: ThresholdRule::EveryBand,
             first_of_batch: false,
             restart_on_form_version: false,
-            value_tails: false,
             watch_realized: false,
         }
     }
@@ -731,13 +726,8 @@ impl Keeper {
                 self.keep.rule,
                 &thresholds,
             );
-            let value_tails = self
-                .keep
-                .value_tails
-                .then(|| value_tails(steps, replay.state.order, &thresholds));
             let thresholds = LayerThresholds {
                 batches,
-                value_tails,
                 ..thresholds
             };
             schema = schema
@@ -967,7 +957,6 @@ mod tests {
                     LayerOptions {
                         rule: keep.rule,
                         sink: None,
-                        value_tails: keep.value_tails,
                     },
                 );
                 format!("{chosen:?}")
@@ -1066,7 +1055,6 @@ mod tests {
             LayerOptions {
                 rule: keep.rule,
                 sink: None,
-                value_tails: keep.value_tails,
             },
         );
         assert_eq!(
@@ -1150,7 +1138,6 @@ mod tests {
                 LayerOptions {
                     rule: counted.rule,
                     sink: None,
-                    value_tails: counted.value_tails,
                 },
             );
             assert_eq!(
@@ -1235,10 +1222,6 @@ mod tests {
                 counting: Some(vec![SettlementKind::Enter, SettlementKind::Check]),
                 rule: ThresholdRule::Pooled,
                 ..Keep::new(0.75)
-            },
-            Keep {
-                value_tails: true,
-                ..Keep::new(0.8)
             },
         ] {
             let mut keeper = Keeper::new(schema(), keep.clone());
@@ -1331,7 +1314,6 @@ mod tests {
                 LayerOptions {
                     rule: keep.rule,
                     sink: None,
-                    value_tails: keep.value_tails,
                 },
             );
             let with_values = coarse_schema().with_layers("team", &values).unwrap();
@@ -1412,7 +1394,6 @@ mod tests {
             Keep {
                 counting: Some(vec![SettlementKind::Enter, SettlementKind::Check]),
                 rule: ThresholdRule::Pooled,
-                value_tails: true,
                 ..Keep::new(0.75)
             },
         ] {
@@ -1836,12 +1817,11 @@ mod tests {
         let rules = [ThresholdRule::EveryBand, ThresholdRule::Pooled];
         let mut combinations = 0;
         for (n, rule) in rules.into_iter().enumerate() {
-            for flags in 0..8_u8 {
+            for flags in 0..4_u8 {
                 let keep = Keep {
                     rule,
                     first_of_batch: flags & 1 != 0,
-                    value_tails: flags & 2 != 0,
-                    uncounted_batches: if flags & 4 != 0 {
+                    uncounted_batches: if flags & 2 != 0 {
                         vec!["b1".to_owned()]
                     } else {
                         Vec::new()
@@ -1881,7 +1861,7 @@ mod tests {
                 let mut fresh = Keeper::new(schema(), keep.clone());
                 fresh.settle(&mut self::decider(), &all);
                 fresh.rechoose();
-                let label = format!("rule {rule:?} flags {flags:#05b}");
+                let label = format!("rule {rule:?} flags {flags:#04b}");
                 assert_eq!(signature(&keeper), signature(&fresh), "{label}");
 
                 assert_eq!(keeper.settled(), all.len(), "{label}");
@@ -1904,7 +1884,7 @@ mod tests {
                 combinations += 1;
             }
         }
-        assert_eq!(combinations, rules.len() * 8);
+        assert_eq!(combinations, rules.len() * 4);
     }
 
     #[test]

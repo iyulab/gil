@@ -56,7 +56,6 @@ fn chosen(
     records: &[Record],
     counting: Option<&[SettlementKind]>,
     uncounted: &[String],
-    value_tails: bool,
 ) -> LayerThresholds {
     select_layers(
         &mut KeyMemory::default(),
@@ -70,30 +69,25 @@ fn chosen(
             counting,
             uncounted_batches: uncounted,
         },
-        LayerOptions {
-            value_tails,
-            ..LayerOptions::default()
-        },
+        LayerOptions::default(),
     )
 }
 
 const ENTER: [SettlementKind; 1] = [SettlementKind::Enter];
 
 /// The workaround the option replaces: the import settled as a kind `counting` leaves out. Everything must come out the
-/// same — thresholds, promise, value tails, the batch check.
+/// same — thresholds, promise, the batch check.
 #[test]
 fn an_uncounted_batch_is_left_out_as_a_kind_outside_counting_is() {
     let by_batch = chosen(
         &history(400, 300, SettlementKind::Enter),
         Some(&ENTER),
         &[IMPORT.to_owned()],
-        true,
     );
     let by_kind = chosen(
         &history(400, 300, SettlementKind::AcceptOther),
         Some(&ENTER),
         &[],
-        true,
     );
     assert_eq!(by_batch, by_kind);
     assert!(by_batch.key.chosen.is_some() || by_batch.memory.chosen.is_some());
@@ -104,8 +98,8 @@ fn an_uncounted_batch_is_left_out_as_a_kind_outside_counting_is() {
 #[test]
 fn live_records_of_the_imports_kind_still_count() {
     let records = history(400, 300, SettlementKind::Enter);
-    let all = chosen(&records, Some(&ENTER), &[], false);
-    let live_only = chosen(&records, Some(&ENTER), &[IMPORT.to_owned()], false);
+    let all = chosen(&records, Some(&ENTER), &[]);
+    let live_only = chosen(&records, Some(&ENTER), &[IMPORT.to_owned()]);
     assert!(
         live_only.key.lookups < all.key.lookups,
         "the import's lookups are not counted: {} against {}",
@@ -118,7 +112,6 @@ fn live_records_of_the_imports_kind_still_count() {
         &history(400, 300, SettlementKind::Enter),
         Some(&[SettlementKind::Check]),
         &[],
-        false,
     );
     assert_eq!(borrowed.key.lookups, 0);
 }
@@ -159,7 +152,7 @@ fn the_memory_still_learns_from_an_uncounted_batch() {
 #[test]
 fn a_record_naming_no_other_batch_is_not_left_out() {
     let records = history(300, 200, SettlementKind::Enter);
-    let other = chosen(&records, Some(&ENTER), &["elsewhere".to_owned()], false);
-    let none = chosen(&records, Some(&ENTER), &[], false);
+    let other = chosen(&records, Some(&ENTER), &["elsewhere".to_owned()]);
+    let none = chosen(&records, Some(&ENTER), &[]);
     assert_eq!(other, none);
 }

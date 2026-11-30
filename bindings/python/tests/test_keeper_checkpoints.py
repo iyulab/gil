@@ -51,7 +51,6 @@ KEEPS: list[dict[str, Any]] = [
         "target_precision": 0.75,
         "minimum_answered": 20,
         "rule": "pooled",
-        "value_tails": True,
     },
 ]
 OPERATIONS = ("late", "tie", "many", "remove", "again", "inorder", "back")

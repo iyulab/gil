@@ -274,9 +274,9 @@ def test_results_carry_exactly_the_typed_keys() -> None:
     thresholds, records = gil.select_layers(
         schema, "team", gil.records(settled_again()), 0.8, 10, counting=COUNTED
     )
-    # `batches` is there only when records name their batch, `value_tails` only when asked for.
+    # `batches` is there only when records name their batch.
     assert set(thresholds) == gil.LayerThresholds.__required_keys__
-    assert gil.LayerThresholds.__optional_keys__ == {"batches", "value_tails"}
+    assert gil.LayerThresholds.__optional_keys__ == {"batches"}
     for layer in thresholds.values():
         assert set(layer) == set(gil.ThresholdReplay.__annotations__)
         for choice in (layer["chosen"], layer["most_precise"]):

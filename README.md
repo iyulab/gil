@@ -101,7 +101,6 @@ type may change shape or be removed in any release without a migration note.
 | `GIL0005` | Asking advice in the decision core: `AskPlanner`, `AskAdvice` |
 | `GIL0006` | The first record of a batch in the decision core: thresholds and promises chosen apart for a record whose batch has no settled record yet, and answering it at them |
 | `GIL0007` | A new edition of the code lists in the decision core: a `Keeper` that starts again from nothing when a record arrives under a new `Record.FormVersion` |
-| `GIL0009` | Value tails in the decision core: a layers selection's report, value by settled value, of how the chosen thresholds answered (`SelectionOptions.ValueTails`, `LayerThresholds.ValueTails`, `ValueTail`) |
 | `GIL0010` | Watching the realized precision in the decision core: a `Keeper` that says, as a stale reason, when the answers stopped keeping the promise (`SelectionOptions.WatchRealized`, `Stale.Realized`) |
 | `GIL0013` | Similar elements in the decision core: the similar record layer answering an attribute that takes several values, element by element (`AttributeDefinition.SimilarElements`, `Keeper.SimilarElements`, `ElementAnswer`) |
 | `GIL0014` | A threshold for a judge outside Gil, chosen from its scores and what people settled (`Replay.SelectScoreThreshold`, `Replay.ScoredDecisions`, `ScoredDecision`, `Record.Scores`) |
@@ -553,13 +552,6 @@ thirteen public streams with no revision it never did. On public device recalls 
 
 Answers never offer a value no record settled yet, so where new values keep coming the answers stay right and fewer
 records are answered.
-
-A promise is an average over an attribute's values, and a value the layers keep taking for another can sit far below
-it while the average holds. Set `SelectionOptions.ValueTails` (experimental, `GIL0009`) for `Replay.SelectLayers` or the
-`Keeper`, and the thresholds chosen carry `LayerThresholds.ValueTails`: for each value settled on at least
-`Replay.ValueTailDecisions` of the latest records asked about, how many there were, the share the chosen thresholds
-answered with another value (`AnsweredOtherwise`) and the value given in its place most often (`GivenInstead`). On public food inspections and public device event reports, the values whose share was 0.20 or more on the first half of the records were mostly still at 0.10 or more on the second (1.00 and 0.88 of them, against 0.10 and 0.06 of the other values).
-A value with a large share is a candidate for `AttributeDefinition.MustCatch`. The report moves no threshold. A value settled on fewer records is not reported: on six public streams, the rarest third of the values were answered for 1 to 14% of their records; on five of them every such answer was another value, on the sixth (food inspections, 60 values) 0.14 of them.
 
 Settle a record that arrives again — a retransmission, a re-save — under the same record id. The memories keep one
 version per id, and the replay asks a record settled again without its earlier version. Under a new id the copy is new
