@@ -38,6 +38,7 @@ internal static class ReadmeExample
         var team = answers.Single(a => a.Attribute == "team");
         if (team.Answered && team.Policy == AttributePolicy.Suggest)
         {
+            // The application puts the value in itself, with no person: the record keeps it, memory does not learn it.
             ticket.Settle(decider, "team", SettlementKind.Fill, DateTimeOffset.UtcNow, value: team.Candidates[0].Value);
         }
 

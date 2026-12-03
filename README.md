@@ -148,6 +148,7 @@ var answers = ticket.Observe(decider, "summary", "vpn drops every ten minutes");
 var team = answers.Single(a => a.Attribute == "team");
 if (team.Answered && team.Policy == AttributePolicy.Suggest)
 {
+    // The application puts the value in itself, with no person: the record keeps it, memory does not learn it.
     ticket.Settle(decider, "team", SettlementKind.Fill, DateTimeOffset.UtcNow, value: team.Candidates[0].Value);
 }
 
@@ -156,8 +157,9 @@ Record snapshot = ticket.Snapshot();   // keep it; OpenRecord.Reopen(schema, sna
 
 An answer is `Answered` when its first candidate is trusted at the attribute's thresholds; the other candidates are
 offered as untrusted guesses, and each says which layer offered it and what backs it (`Evidence`: the key, or the
-similar record). A person's decision is settled with the kind that says how it was made — `Accept`, `Correct`,
-`Enter`, `Fill`, … — since memory and the replays treat them differently. Settled records are kept and read back as
+similar record). A person's decision is settled with the kind that says how it was made — `Accept` or `Correct` for
+the answer shown, `Enter` with nothing shown, … — and a value the application settled with no person is `Fill`: memory
+and the replays treat them differently, and memory learns nothing from a `Fill`. Settled records are kept and read back as
 JSON lines (`SettledRecords.FromJsonLines`), one line per settlement, in the form
 [docs/settled-records.md](https://github.com/iyulab/gil/blob/main/docs/settled-records.md) specifies; an application can start keeping them before it uses Gil, and
 the first thresholds are then chosen from what it kept. `decider.Answer(schema, id, values)` answers

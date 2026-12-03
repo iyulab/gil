@@ -87,6 +87,8 @@ thresholds, decisions = gil.select_layers(
     schema, "team", records, target_precision=0.8
 )
 print(thresholds["key"]["chosen"], thresholds["key"]["absence"], len(decisions))
+reach = thresholds["key"]["reach"]  # None when no lookup found a candidate
+print(0 if reach is None else reach["effective_answered"], "effective answers")
 ```
 
 `chosen` is `None` when no threshold held the target, and `absence` then says why — `"NothingToReplay"` (no lookup reached
@@ -94,6 +96,11 @@ the layer), `"NoCandidate"` (none found a candidate at any score), `"TooFewAnswe
 `minimum_answered`, even at the lowest score) or `"TargetNotMet"` (answers enough, none precise enough) — so a layer
 that does not answer can be told from one that has not yet seen enough records. `absence` is `None` when a threshold was
 chosen.
+
+`reach` says how far the answers came toward `minimum_answered`, whether or not a threshold was chosen.
+`reach["effective_answered"]` is in the unit the minimum is judged in, so it is the number to show against it; a value
+drawn for a check weighs more than one, so the raw `candidates` count can pass a minimum the answers do not.
+`reach["answered_weight"]` is how many decisions the answers count as together.
 
 A line holds a record's `id`, `settled_at`, `values` and, for each decided attribute, how it was settled
 (`settlements`) — the form [docs/settled-records.md](https://github.com/iyulab/gil/blob/main/docs/settled-records.md) specifies, which the other bindings read too.

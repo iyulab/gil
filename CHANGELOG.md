@@ -5,6 +5,13 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 [crates/gil/CHANGELOG.md](crates/gil/CHANGELOG.md), and the review statistics (`iyulab-gil-review` and its .NET binding
 `Gil.Review`) theirs in [crates/gil-review/CHANGELOG.md](crates/gil-review/CHANGELOG.md).
 
+## Unreleased
+
+### Documentation
+
+- The first usage example and the text under it no longer list `Fill` among the ways a person's decision is settled:
+  it is for a value the application settled with no person, and memory learns nothing from it.
+
 ## 0.33.0
 
 ### Breaking
