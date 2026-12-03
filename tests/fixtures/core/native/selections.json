@@ -153,6 +153,10 @@
             "promise_answered": 16.0,
             "similarity_floor": null,
             "threshold": 0.9291399738654895
+          },
+          "reach": {
+            "answered_weight": 212.0,
+            "effective_answered": 118.27368421052631
           }
         },
         "memory": {
@@ -172,6 +176,10 @@
             "promise_answered": 22.442622950819672,
             "similarity_floor": 0.2100893856579315,
             "threshold": 0.1464046300483266
+          },
+          "reach": {
+            "answered_weight": 63.0,
+            "effective_answered": 35.75675675675676
           }
         }
       }
@@ -6030,6 +6038,10 @@
             "promise_answered": 74.1413612565445,
             "similarity_floor": null,
             "threshold": 0.9396888576831792
+          },
+          "reach": {
+            "answered_weight": 240.0,
+            "effective_answered": 141.1764705882353
           }
         },
         "memory": {
@@ -6049,6 +6061,10 @@
             "promise_answered": 70.69291338582677,
             "similarity_floor": 0.35065654813510694,
             "threshold": 0.09384202171632
+          },
+          "reach": {
+            "answered_weight": 241.0,
+            "effective_answered": 142.00733496332518
           }
         }
       }
@@ -6099,6 +6115,10 @@
             "promise_answered": 65.95121951219512,
             "similarity_floor": null,
             "threshold": 1.8094032082919582
+          },
+          "reach": {
+            "answered_weight": 240.0,
+            "effective_answered": 141.1764705882353
           }
         },
         "memory": {
@@ -6107,7 +6127,11 @@
           "chosen": null,
           "keys": null,
           "lookups": 12,
-          "most_precise": null
+          "most_precise": null,
+          "reach": {
+            "answered_weight": 15.0,
+            "effective_answered": 8.333333333333334
+          }
         }
       }
     }
@@ -6393,6 +6417,10 @@
           "promise_answered": 33.78378378378378,
           "similarity_floor": null,
           "threshold": 1.1914991935591293
+        },
+        "reach": {
+          "answered_weight": 221.0,
+          "effective_answered": 125.55526992287918
         }
       },
       "chosen": {
@@ -6458,6 +6486,10 @@
           "promise_answered": 25.0,
           "similarity_floor": null,
           "threshold": 0.38303707439650936
+        },
+        "reach": {
+          "answered_weight": 219.0,
+          "effective_answered": 123.93023255813954
         }
       },
       "key_fields": [
@@ -6531,6 +6563,10 @@
               "promise_answered": 25.0,
               "similarity_floor": null,
               "threshold": 0.38303707439650936
+            },
+            "reach": {
+              "answered_weight": 219.0,
+              "effective_answered": 123.93023255813954
             }
           },
           "typed": {
@@ -6563,6 +6599,10 @@
                   "promise_answered": 106.4578313253012,
                   "similarity_floor": null,
                   "threshold": 0.02370962954991293
+                },
+                "reach": {
+                  "answered_weight": 188.0,
+                  "effective_answered": 106.4578313253012
                 }
               },
               {
@@ -6571,7 +6611,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 29,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               },
               {
                 "absence": "NoCandidate",
@@ -6579,7 +6620,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 29,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               }
             ]
           }
@@ -6725,6 +6767,10 @@
               "promise_answered": 16.0,
               "similarity_floor": null,
               "threshold": 0.9291399738654895
+            },
+            "reach": {
+              "answered_weight": 212.0,
+              "effective_answered": 118.27368421052631
             }
           },
           "typed": {
@@ -6757,6 +6803,10 @@
                   "promise_answered": 26.727272727272727,
                   "similarity_floor": null,
                   "threshold": 0.06859505050702544
+                },
+                "reach": {
+                  "answered_weight": 42.0,
+                  "effective_answered": 26.727272727272727
                 }
               },
               {
@@ -6765,7 +6815,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 30,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               },
               {
                 "absence": "NoCandidate",
@@ -6773,7 +6824,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 30,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               }
             ]
           }
@@ -7268,6 +7320,10 @@
               "promise_answered": 41.666666666666664,
               "similarity_floor": null,
               "threshold": 0.5
+            },
+            "reach": {
+              "answered_weight": 88.0,
+              "effective_answered": 52.32432432432432
             }
           },
           "typed": {
@@ -7300,6 +7356,10 @@
                   "promise_answered": 34.945454545454545,
                   "similarity_floor": null,
                   "threshold": 0.24659312134977288
+                },
+                "reach": {
+                  "answered_weight": 62.0,
+                  "effective_answered": 34.945454545454545
                 }
               },
               {
@@ -7308,7 +7368,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 131,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               },
               {
                 "absence": "NoCandidate",
@@ -7316,7 +7377,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 131,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               }
             ]
           }
@@ -7331,7 +7393,8 @@
             "chosen": null,
             "keys": [],
             "lookups": 181,
-            "most_precise": null
+            "most_precise": null,
+            "reach": null
           },
           "typed": {
             "by_length": [
@@ -7341,7 +7404,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 181,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               },
               {
                 "absence": "NoCandidate",
@@ -7349,7 +7413,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 181,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               },
               {
                 "absence": "NoCandidate",
@@ -7357,7 +7422,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 181,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               }
             ]
           }
@@ -7372,7 +7438,8 @@
             "chosen": null,
             "keys": [],
             "lookups": 181,
-            "most_precise": null
+            "most_precise": null,
+            "reach": null
           },
           "typed": {
             "by_length": [
@@ -7382,7 +7449,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 181,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               },
               {
                 "absence": "NoCandidate",
@@ -7390,7 +7458,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 181,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               },
               {
                 "absence": "NoCandidate",
@@ -7398,7 +7467,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 181,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               }
             ]
           }
@@ -7590,6 +7660,10 @@
               "promise_answered": 77.75285171102662,
               "similarity_floor": null,
               "threshold": 0.8466590664703191
+            },
+            "reach": {
+              "answered_weight": 221.0,
+              "effective_answered": 125.55526992287918
             }
           },
           "typed": {
@@ -7622,6 +7696,10 @@
                   "promise_answered": 34.137614678899084,
                   "similarity_floor": null,
                   "threshold": 0.06573727244169116
+                },
+                "reach": {
+                  "answered_weight": 61.0,
+                  "effective_answered": 34.137614678899084
                 }
               },
               {
@@ -7630,7 +7708,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 11,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               },
               {
                 "absence": "NoCandidate",
@@ -7638,7 +7717,8 @@
                 "chosen": null,
                 "keys": null,
                 "lookups": 11,
-                "most_precise": null
+                "most_precise": null,
+                "reach": null
               }
             ]
           }
@@ -7674,6 +7754,10 @@
               "promise_answered": 106.4578313253012,
               "similarity_floor": null,
               "threshold": 0.02370962954991293
+            },
+            "reach": {
+              "answered_weight": 188.0,
+              "effective_answered": 106.4578313253012
             }
           },
           {
@@ -7682,7 +7766,8 @@
             "chosen": null,
             "keys": null,
             "lookups": 29,
-            "most_precise": null
+            "most_precise": null,
+            "reach": null
           },
           {
             "absence": "NoCandidate",
@@ -7690,7 +7775,8 @@
             "chosen": null,
             "keys": null,
             "lookups": 29,
-            "most_precise": null
+            "most_precise": null,
+            "reach": null
           }
         ]
       }

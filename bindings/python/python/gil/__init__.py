@@ -80,6 +80,7 @@ __all__ = [
     "LayerThresholds",
     "OpenRecord",
     "PromiseDisplay",
+    "Reach",
     "Records",
     "Schema",
     "SimilarLook",
@@ -135,6 +136,17 @@ class KeyState(TypedDict):
     effective_answered: float
 
 
+class Reach(TypedDict):
+    """What every answer a replay found is worth, taken together — the amount ``minimum_answered`` is judged against.
+
+    ``effective_answered`` is ``answered_weight² ÷ Σ weight²``: the answer count when every answer weighs the same, fewer
+    when a few weigh far more (a case drawn for a check counts as many decisions as its draw probability is small). Of the
+    raw count only ``ThresholdReplay["candidates"]`` says."""
+
+    answered_weight: float
+    effective_answered: float
+
+
 class ThresholdReplay(TypedDict):
     """One layer's replay: the chosen and most precise thresholds, and for a key layer the state under each key.
 
@@ -149,6 +161,7 @@ class ThresholdReplay(TypedDict):
     most_precise: ThresholdChoice | None
     lookups: int
     candidates: int
+    reach: Reach | None
     keys: list[KeyState] | None
 
 

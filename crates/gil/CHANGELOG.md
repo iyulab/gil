@@ -62,6 +62,16 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
   tuning's fingerprints and every stored tuning read as before. **To migrate**: leave an attribute that repeats another
   out of `key_fields` instead of setting `KeyCombine::Max`.
 
+### Added
+
+- **`replay::Reach` and `ThresholdReplay::reach`** — what every answer a replay found is worth, taken together
+  (`answered_weight` and `effective_answered`, `answered_weight² ÷ Σ weight²`), which is the amount
+  `Choice::minimum_answered` is judged against. It is reported whether or not a threshold was chosen, so a host can say
+  "n of the minimum" without counting weights itself; `candidates` stays the raw count, which differs from it once checked
+  values weigh more than one. `None` when no lookup found a candidate, and `serde(default)` for a replay saved before
+  the field existed. `ThresholdReplay` is `non_exhaustive`, so the field is not breaking. Python's `ThresholdReplay` has
+  `reach` and `Reach`, `Gil.ThresholdReplay` has `Reach`.
+
 ## 0.14.0
 
 ### Breaking

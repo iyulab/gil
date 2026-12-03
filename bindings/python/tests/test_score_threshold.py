@@ -228,3 +228,21 @@ def test_a_scored_decision_without_right_is_refused_by_its_id() -> None:
     ]
     with pytest.raises(ValueError, match="c2.*right is missing"):
         gil.select_score_threshold(missing, 0.8, 30)
+
+
+def test_a_replay_below_the_minimum_says_how_far_its_answers_came_in_effective_answers() -> None:
+    # Nine answers of weight one and a check drawn one time in twenty: ten candidates, but worth
+    # (9 + 20)² / (9 + 20²) ≈ 2.06 independent answers — short of a minimum of ten, which the raw count would pass.
+    short: list[gil.ScoredDecision] = [
+        {"id": f"c{i}", "settled_at": i, "score": 0.5 + i / 100, "right": True} for i in range(9)
+    ]
+    short.append({"id": "c9", "settled_at": 9, "score": 0.9, "right": True, "weight": 20.0})
+    replay = gil.select_score_threshold(short, 0.5, 10)
+
+    assert replay["chosen"] is None
+    assert replay["candidates"] == 10
+    reach = replay["reach"]
+    assert reach is not None
+    assert reach["answered_weight"] == 29.0
+    assert reach["effective_answered"] == pytest.approx(29.0 * 29.0 / 409.0)
+    assert reach["effective_answered"] < 10

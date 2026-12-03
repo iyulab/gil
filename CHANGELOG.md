@@ -53,6 +53,16 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
   fingerprints and every stored tuning read as before. **To migrate**: leave an attribute that repeats another out of
   `KeyFields` instead of setting `KeyCombine.Max`.
 
+### Added
+
+- **A replay says how far its answers came toward `MinimumAnswered`, whether or not a threshold was chosen.**
+  `ThresholdReplay.Reach` (`Reach.AnsweredWeight`, `Reach.EffectiveAnswered`) holds what every answer is worth taken
+  together — the amount the minimum is judged against. `Candidates` stays a raw count, which is not that amount once
+  checked values weigh more than one: nine answers of weight one and one checked at one time in twenty are ten
+  candidates but about two independent answers. `Reach` is null when no lookup found a candidate, and for a replay saved
+  before it existed (the JSON field `reach` reads as left out). Nothing about choosing changes; the native library stays
+  ABI 8, as the field is only in the replay's JSON.
+
 ## 0.32.0
 
 ### Breaking

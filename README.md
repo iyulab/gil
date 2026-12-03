@@ -317,8 +317,10 @@ The right thresholds move as memory grows. Choose them again from time to time �
 records have grown or shrunk by a tenth — by replaying the saved records. `SelectLayers` chooses both in one replay, in
 the order the decider consults the layers: a similar record answers only where no key did, so its threshold is chosen
 on those lookups alone. A layer without a `Chosen` threshold should not answer the attribute on its own; its
-`MostPrecise` still says how close it came — the best precision it reached on at least `MinimumAnswered` answers — so
-the application can say by how much the attribute falls short. Leaving an attribute unanswered is not a failure: it
+`MostPrecise` still says how close it came — the best precision it reached on at least `MinimumAnswered` answers — and
+`Reach.EffectiveAnswered` how many answers it came to, in the unit the minimum is judged in (a value drawn for a check
+weighs more than one, so the raw `Candidates` can pass a minimum the answers do not), so the application can say by how
+much the attribute falls short. Leaving an attribute unanswered is not a failure: it
 records that what has been settled does not yet decide that attribute, so the person keeps deciding it. A layer starts
 answering an attribute once a threshold is chosen for it, and not before.
 

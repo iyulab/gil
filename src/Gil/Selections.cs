@@ -62,13 +62,26 @@ public sealed record BatchCheck(
 /// value, most lookups first, then by key in scalar order.</param>
 /// <param name="Absence">Why <paramref name="Chosen"/> is null; null when a threshold was chosen. A replay saved before
 /// this member existed reads as null whatever it chose.</param>
+/// <param name="Reach">How far the answers came toward the fewest answers a threshold may rest on, taken at the lowest
+/// score and reported whether or not any threshold reaches it; null when no lookup found a candidate, and for a replay
+/// saved before this member existed.</param>
 public sealed record ThresholdReplay(
     ThresholdChoice? Chosen,
     ThresholdChoice? MostPrecise,
     int Lookups,
     int Candidates,
     IReadOnlyList<KeyState>? Keys,
-    Absence? Absence = null);
+    Absence? Absence = null,
+    Reach? Reach = null);
+
+/// <summary>What every answer a replay found is worth, taken together — the amount the fewest answers a threshold may
+/// rest on is judged against. Of the answers' raw count only <see cref="ThresholdReplay.Candidates"/> says; a raw count
+/// is not this, because a case drawn for a check counts as many decisions as its draw probability is small.</summary>
+/// <param name="AnsweredWeight">How many decisions the answers count as together.</param>
+/// <param name="EffectiveAnswered">How many independent answers they are worth, <c>AnsweredWeight² ÷ Σ weight²</c>: the
+/// answer count when every answer weighs the same, fewer when a few weigh far more. The unit the minimum is judged
+/// in.</param>
+public sealed record Reach(double AnsweredWeight, double EffectiveAnswered);
 
 /// <summary>Why a replay chose no threshold. A layer with no threshold gives no answer, so this is also why it abstains
 /// whatever it is asked: the first cause that holds, in the order of the members.</summary>

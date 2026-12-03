@@ -229,9 +229,28 @@ pub struct ThresholdReplay {
     pub lookups: usize,
     /// How many of them found a candidate at any score.
     pub candidates: usize,
+    /// How far the answers came toward [`Choice::minimum_answered`], taken at the lowest score, where every candidate
+    /// answers — reported whether or not any threshold reaches the minimum. `None` when no lookup found a candidate, and
+    /// for a replay saved before this field existed.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub reach: Option<Reach>,
     /// For the key layer of an attribute that takes one value, the state under each key that backed a best value, most
     /// lookups first, then by key in scalar order.
     pub keys: Option<Vec<KeyState>>,
+}
+
+/// What every answer a replay found is worth, taken together — the amount the fewest answers a threshold may rest on
+/// ([`Choice::minimum_answered`]) is judged against. Of the answers' raw count only [`ThresholdReplay::candidates`] says;
+/// a raw count is not this, because a case drawn for a check counts as many decisions as its draw probability is small.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
+pub struct Reach {
+    /// How many decisions the answers count as together.
+    pub answered_weight: f64,
+    /// How many independent answers they are worth, `answered_weight² ÷ Σ weight²`: the answer count when every answer
+    /// weighs the same, fewer when a few weigh far more. The unit the minimum is judged in.
+    pub effective_answered: f64,
 }
 
 impl ThresholdReplay {
@@ -953,9 +972,23 @@ fn fit(
         most_precise,
         lookups,
         candidates: matches.len(),
+        reach: reach(matches),
         keys: None,
     }
     .explained()
+}
+
+/// What `matches` are worth together; `None` when there are none.
+fn reach(matches: &[Answer]) -> Option<Reach> {
+    if matches.is_empty() {
+        return None;
+    }
+    let weight = matches.iter().fold(0.0, |sum, m| sum + m.weight);
+    let squares = matches.iter().fold(0.0, |sum, m| sum + m.weight * m.weight);
+    Some(Reach {
+        answered_weight: weight,
+        effective_answered: weight * weight / squares,
+    })
 }
 
 /// The replays of an attribute's two memory layers, in the order a suggestion consults them.
