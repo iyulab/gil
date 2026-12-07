@@ -76,6 +76,16 @@ fn a_keeper_told_to_watch_names_the_attribute_whose_answers_fell_short() {
         ok(unsafe { gil_keeper_new(schema, s(&options), &mut keeper) });
         let held = records(&judged(0, 100, |i| i % 2 == 0));
         ok(unsafe { gil_keeper_settle(keeper, decider, held) });
+        // Without a keeper, from the records and the target alone.
+        let alone = |target: f64, len: &mut usize| unsafe {
+            gil_stale_realized(schema, s("team"), held, target, len)
+        };
+        assert_eq!(
+            result(alone(0.9, &mut len)),
+            json!({"realized": {"attribute": "team", "right": 50, "judged": 100}})
+        );
+        assert_eq!(result(alone(0.65, &mut len)), Value::Null);
+        assert_eq!(alone(1.5, &mut len), GIL_INVALID_INPUT);
         unsafe { gil_records_free(held) };
         result(unsafe { gil_keeper_rechoose(keeper, false, &mut len) });
         assert_eq!(

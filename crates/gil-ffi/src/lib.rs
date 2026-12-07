@@ -1832,6 +1832,37 @@ pub unsafe extern "C" fn gil_usage(
     })
 }
 
+/// Experimental. Keeps as the result whether `attribute`'s answers stopped keeping the promise, from `records` and the
+/// target alone (`keeper::stale_realized`) — `{"realized": {"attribute", "right", "judged"}}` — or `null` while they keep
+/// it or too few came back. A target outside (0, 1] is refused as input (`GIL_INVALID_INPUT`); an attribute that is not
+/// decided is a contract violation (`GIL_PANIC`).
+///
+/// # Safety
+/// `schema` and `records` are live handles; `attribute` is valid for the call; `result_len` points to one writable
+/// `usize`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gil_stale_realized(
+    schema: *const GilSchema,
+    attribute: GilStr,
+    records: *const GilRecords,
+    target_precision: f64,
+    result_len: *mut usize,
+) -> i32 {
+    call(|| {
+        if result_len.is_null() {
+            return Err(argument("result_len is null"));
+        }
+        // SAFETY: forwarded from the caller, for every pointer below.
+        let (schema, attribute, records) = unsafe { selection(schema, attribute, records) }?;
+        gil::keeper::Keep::new(target_precision)
+            .choice()
+            .validate()
+            .map_err(input)?;
+        let reason = gil::keeper::stale_realized(schema, attribute, records, target_precision);
+        unsafe { result(&json!(reason), result_len) }
+    })
+}
+
 /// Experimental. Keeps as the result the decisions a judge outside Gil made about `attribute`, read from `records` —
 /// `replay::scored_decisions` — as a JSON array of `{"id", "settled_at", "score", "right", "weight"}`, the decisions
 /// `gil_select_score_threshold` takes. A record is left out when what the judge got right or wrong is not known from it.

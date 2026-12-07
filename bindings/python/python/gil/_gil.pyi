@@ -21,6 +21,7 @@ __all__ = [
     "select_key_fields_json",
     "select_layers_json",
     "select_score_threshold_json",
+    "stale_realized_json",
     "tuning_apply_json",
     "tuning_capture_json",
     "tuning_promise_json",
@@ -281,6 +282,12 @@ def tuning_stale_json(
 def tuning_stale_carried_json(tuning_json: str, schema_json: str) -> str | None:
     """Why a tuning carried from elsewhere no longer stands for the schema — another score scale or a changed setting the
     choice rests on — as JSON; `None` while it does."""
+
+def stale_realized_json(
+    schema_json: str, attribute: str, records: Records, target_precision: float
+) -> str | None:
+    """Experimental. Why the attribute's answers stopped keeping the promise, from the records and the target alone, as
+    JSON; `None` while they keep it or too few came back."""
 
 def usage_json(schema_json: str, records: Records) -> str:
     """The usage counts of the decisions the records settled on the schema, by attribute, as JSON."""

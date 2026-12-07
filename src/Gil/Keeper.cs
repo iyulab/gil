@@ -136,6 +136,34 @@ public sealed class Keeper : IDisposable
         return found == "null" ? null : JsonSerializer.Deserialize(found, CoreJson.Default.Stale);
     }
 
+    /// <summary>Experimental (<c>GIL0010</c>). Whether <paramref name="attribute"/>'s answers stopped keeping the promise,
+    /// from settled records and the target alone: what a keeper with <see cref="SelectionOptions.WatchRealized"/> says,
+    /// for an application that chooses its thresholds without one. <see cref="Gil.Stale.Realized"/> when, of the last 100
+    /// answers whose rightness came back, fewer were right than <paramref name="targetPrecision"/> less 0.15; null while
+    /// they were not, or are fewer. The records may come in any order: the last answers are those settled last. Every
+    /// record given is judged, so leave out those whose answers the promise does not cover; ask for each attribute in
+    /// turn.</summary>
+    /// <exception cref="ArgumentException">The attribute is not decided, or the target is outside (0, 1].</exception>
+    [Experimental(Stability.WatchRealized, UrlFormat = Stability.Url)]
+    public static unsafe Stale? StaleRealized(
+        Schema schema, string attribute, SettledRecords records, double targetPrecision)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(attribute);
+        ArgumentNullException.ThrowIfNull(records);
+        Native.EnsureCompatible();
+        var name = new Utf8(attribute);
+        nuint length;
+        string found;
+        fixed (byte* a = &name.Pin())
+        {
+            found = Native.Result(
+                Native.StaleRealized(schema.Handle, name.At(a), records.Handle, targetPrecision, &length));
+        }
+
+        return found == "null" ? null : JsonSerializer.Deserialize(found, CoreJson.Default.Stale);
+    }
+
     /// <summary>Chooses every attribute's thresholds again on all the records settled — replaying only those settled
     /// since the last choice where it can — puts them on <see cref="Schema"/> and captures <see cref="Tuning"/> with
     /// their promises.</summary>

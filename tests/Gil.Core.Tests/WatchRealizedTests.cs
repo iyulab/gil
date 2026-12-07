@@ -48,6 +48,19 @@ public sealed class WatchRealizedTests
     }
 
     [Fact]
+    public void TheWatchWithoutAKeeperSaysWhatAKeeperSays()
+    {
+        using var schema = Plain();
+        using var records = Judged(0, 100);
+        Keeper.StaleRealized(schema, "team", records, 0.9).Should().Be(new Stale.Realized("team", 50, 100));
+        Keeper.StaleRealized(schema, "team", records, 0.65).Should().BeNull();
+        FluentActions.Invoking(() => Keeper.StaleRealized(schema, "component", records, 0.9))
+            .Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => Keeper.StaleRealized(schema, "team", records, 1.5))
+            .Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
     public void TheReasonReadsBackAsItWasWritten()
     {
         Stale reason = new Stale.Realized("team", 60, 100);

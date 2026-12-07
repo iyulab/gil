@@ -1039,6 +1039,22 @@ fn tuning_stale_carried_json(tuning_json: &str, schema_json: &str) -> PyResult<O
         .map(|s| serde_json::to_string(&s).expect("a reason serializes")))
 }
 
+/// Experimental. Why the attribute's answers stopped keeping the promise, from the records and the target alone, as
+/// JSON; `None` while they keep it or too few came back.
+#[pyfunction]
+fn stale_realized_json(
+    schema_json: &str,
+    attribute: &str,
+    records: &Records,
+    target_precision: f64,
+) -> PyResult<Option<String>> {
+    let schema = schema(schema_json).map_err(invalid)?;
+    let reason = guarded(|| {
+        gil::keeper::stale_realized(&schema, attribute, &records.records, target_precision)
+    })?;
+    Ok(reason.map(|s| serde_json::to_string(&s).expect("a reason serializes")))
+}
+
 /// The usage counts of the decisions the records settled on the schema, by attribute, as JSON.
 #[pyfunction]
 fn usage_json(schema_json: &str, records: &Records) -> PyResult<String> {
@@ -1063,6 +1079,7 @@ fn _gil(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(tuning_promise_json, m)?)?;
     m.add_function(wrap_pyfunction!(tuning_stale_json, m)?)?;
     m.add_function(wrap_pyfunction!(tuning_stale_carried_json, m)?)?;
+    m.add_function(wrap_pyfunction!(stale_realized_json, m)?)?;
     m.add_function(wrap_pyfunction!(usage_json, m)?)?;
     m.add_function(wrap_pyfunction!(check_schema, m)?)?;
     m.add_function(wrap_pyfunction!(select_layers_json, m)?)?;

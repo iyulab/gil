@@ -18,6 +18,7 @@
 //! ([`Stale::Realized`]) — of the last [`REALIZED_WINDOW`] answers whose rightness came back, fewer right than the
 //! target less [`REALIZED_MARGIN`]. It is what a revision nobody named looks like from inside: the memory answers with
 //! codes whose meaning changed, and the settlements say so. Choosing again does not mend it; a keeper started on the new edition's records does.
+//! A host that chooses its thresholds without a keeper asks [`stale_realized`].
 //!
 //! What it keeps is the choosing and the promise. Whether to check answers again, how often and where to send them stay
 //! with the host. Nothing is stored outside the process: a keeper made at start-up replays the saved records once, from
@@ -90,6 +91,69 @@ impl Keep {
             uncounted_batches: &self.uncounted_batches,
         }
     }
+}
+
+/// Experimental. Whether `attribute`'s answers stopped keeping the promise, from settled records and the target alone:
+/// what a keeper told to watch says ([`Keep::watch_realized`]), for a host that chooses its thresholds without one.
+/// [`Stale::Realized`] when, of the last [`REALIZED_WINDOW`] answers whose rightness came back, fewer than
+/// `target_precision` less [`REALIZED_MARGIN`] were right; `None` while they were not, or are fewer.
+///
+/// The records may come in any order: the last answers are those settled last. `schema` is the one they were settled
+/// on. Every record given is judged, so leave out those whose answers the promise does not cover; ask for each attribute
+/// in turn.
+///
+/// # Panics
+/// When `attribute` is not a decided attribute of `schema`, or the target is outside (0, 1].
+pub fn stale_realized<'a>(
+    schema: &Schema,
+    attribute: &str,
+    records: impl IntoIterator<Item = &'a Record>,
+    target_precision: f64,
+) -> Option<Stale> {
+    Keep::new(target_precision).choice().check();
+    assert!(
+        schema.attribute(attribute).role == AttributeRole::Decided,
+        "'{attribute}' is not a decided attribute"
+    );
+    let mut records: Vec<&Record> = records.into_iter().collect();
+    records.sort_by(|a, b| (a.settled_at, &a.id).cmp(&(b.settled_at, &b.id)));
+    fell_short(
+        schema,
+        attribute,
+        records.into_iter().rev(),
+        target_precision,
+    )
+}
+
+/// [`Stale::Realized`] for `attribute` when the first [`REALIZED_WINDOW`] judged answers of `latest_first` fall under the
+/// target less [`REALIZED_MARGIN`]; `None` while they do not, or are fewer.
+fn fell_short<'a>(
+    schema: &Schema,
+    attribute: &str,
+    latest_first: impl Iterator<Item = &'a Record>,
+    target_precision: f64,
+) -> Option<Stale> {
+    let level = schema.attribute(attribute).coarse.as_ref();
+    let (mut right, mut judged) = (0, 0);
+    let verdicts = latest_first.filter_map(|record| match record.settlements.get(attribute)? {
+        SettlementKind::Accept => Some(true),
+        SettlementKind::Correct => Some(false),
+        SettlementKind::Check => {
+            record.check_weight(attribute)?;
+            record.agrees(attribute, level)
+        }
+        _ => None,
+    });
+    for verdict in verdicts.take(REALIZED_WINDOW) {
+        judged += 1;
+        right += usize::from(verdict);
+    }
+    let floor = target_precision - REALIZED_MARGIN;
+    (judged == REALIZED_WINDOW && (right as f64) < floor * judged as f64).then(|| Stale::Realized {
+        attribute: attribute.to_owned(),
+        right,
+        judged,
+    })
 }
 
 /// One attribute's replay as it stands: its memories, its steps, and how many of the keeper's records it has gone
@@ -453,39 +517,15 @@ impl Keeper {
         )
     }
 
-    /// [`Stale::Realized`] for `attribute` when its last [`REALIZED_WINDOW`] judged answers fall under the target less
-    /// [`REALIZED_MARGIN`]; `None` while they do not, or are fewer.
+    /// [`Stale::Realized`] for `attribute`, on the records the choice counts.
     fn realized(&self, attribute: &str) -> Option<Stale> {
-        let level = self.schema.attribute(attribute).coarse.as_ref();
-        let mut right = 0;
-        let mut judged = 0;
-        for record in self.order.iter().rev().map(|&i| &self.records[i]) {
-            if !self.counts(record) {
-                continue;
-            }
-            let correct = match record.settlements.get(attribute) {
-                Some(SettlementKind::Accept) => true,
-                Some(SettlementKind::Correct) => false,
-                Some(SettlementKind::Check) => match record.agrees(attribute, level) {
-                    Some(agrees) if record.check_weight(attribute).is_some() => agrees,
-                    _ => continue,
-                },
-                _ => continue,
-            };
-            judged += 1;
-            right += usize::from(correct);
-            if judged == REALIZED_WINDOW {
-                break;
-            }
-        }
-        let floor = self.keep.target_precision - REALIZED_MARGIN;
-        (judged == REALIZED_WINDOW && (right as f64) < floor * judged as f64).then(|| {
-            Stale::Realized {
-                attribute: attribute.to_owned(),
-                right,
-                judged,
-            }
-        })
+        let latest_first = self.order.iter().rev().map(|&i| &self.records[i]);
+        fell_short(
+            &self.schema,
+            attribute,
+            latest_first.filter(|r| self.counts(r)),
+            self.keep.target_precision,
+        )
     }
 
     /// Chooses every attribute's thresholds again on all the records settled — replaying only those settled since the
@@ -608,7 +648,7 @@ impl Keeper {
 
 #[cfg(test)]
 mod tests {
-    use super::{Keep, Keeper, REALIZED_WINDOW};
+    use super::{Keep, Keeper, REALIZED_WINDOW, stale_realized};
     use crate::decider::{Decider, Source};
     use crate::key_memory::KeyMemory;
     use crate::lexical_memory::LexicalMemory;
@@ -1237,6 +1277,31 @@ mod tests {
             keeper.stale(),
             Some(Stale::Realized { right: 0, .. })
         ));
+    }
+
+    #[test]
+    fn the_watch_without_a_keeper_says_what_a_keeper_says() {
+        for right in [64, 65] {
+            let mut records = judged(0, &[true; 30]);
+            records.extend(judged(30, &window(right)));
+            let mut keeper = Keeper::new(schema(), watching());
+            keeper.settle(&mut decider(), &records);
+            let kept = keeper
+                .stale()
+                .filter(|s| matches!(s, Stale::Realized { .. }));
+            assert_eq!(kept.is_some(), right == 64);
+            assert_eq!(stale_realized(&schema(), "team", &records, 0.8), kept);
+            records.reverse();
+            assert_eq!(stale_realized(&schema(), "team", &records, 0.8), kept);
+            // Another attribute of the same records has answers of its own: none here.
+            assert_eq!(stale_realized(&schema(), "queue", &records, 0.8), None);
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "'product' is not a decided attribute")]
+    fn the_watch_without_a_keeper_refuses_an_attribute_that_is_not_decided() {
+        stale_realized(&schema(), "product", &[], 0.8);
     }
 
     /// `records` of the batch `batch`.

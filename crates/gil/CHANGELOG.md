@@ -20,6 +20,13 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
   `usage(&schema, &records)` in place of `usage(&records)`, in Python `gil.usage(schema, records)`; for records settled
   on several editions of a form, count each edition's with its own schema.
 
+### Added
+
+- **Experimental: the realized-precision watch without a keeper.** `keeper::stale_realized` says whether one attribute's answers stopped
+  keeping the promise from settled records and the target alone, by the rule a keeper told to watch uses. It is for an
+  application that chooses its thresholds with the selection functions and holds no `Keeper`. Python:
+  `gil.stale_realized`; C ABI: `gil_stale_realized`.
+
 ### Fixed
 
 - **The realized-precision watch reads the answers settled last, not the ones handed over last.** A `Keeper` takes records

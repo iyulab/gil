@@ -19,6 +19,12 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
   Fixed). The native library's interface is version 9. **To migrate**: `Usage.Count(schema, records)` in place of
   `Usage.Count(records)`; for records settled on several editions of a form, count each edition's with its own schema.
 
+### Added
+
+- **Experimental (`GIL0010`): the realized-precision watch without a keeper.** `Keeper.StaleRealized` says whether one attribute's answers stopped
+  keeping the promise from settled records and the target alone, by the rule a keeper told to watch uses. It is for an
+  application that chooses its thresholds with the selection functions and holds no `Keeper`.
+
 ### Fixed
 
 - **The realized-precision watch reads the answers settled last, not the ones handed over last.** A `Keeper` takes records

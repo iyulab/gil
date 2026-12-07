@@ -47,6 +47,7 @@ from gil._gil import (
     select_key_fields_json,
     select_layers_json,
     select_score_threshold_json,
+    stale_realized_json,
     tuning_apply_json,
     tuning_capture_json,
     tuning_promise_json,
@@ -103,6 +104,7 @@ __all__ = [
     "select_key_fields",
     "select_layers",
     "select_score_threshold",
+    "stale_realized",
     "tuning_stale",
     "tuning_stale_carried",
     "usage",
@@ -1293,6 +1295,21 @@ class AttributeUsage(TypedDict):
     first_checks_without_answer: int
     audits: int
     promise_display: list[PromiseDisplay]
+
+
+def stale_realized(
+    schema: Schema, attribute: str, records: Records, target_precision: float = 0.8
+) -> dict[str, Any] | None:
+    """Experimental. Whether ``attribute``'s answers stopped keeping the promise, from settled records and the target alone:
+    what a :class:`Keeper` made with ``watch_realized=True`` says, for an application that chooses its thresholds without
+    one.
+
+    ``{"realized": {"attribute": ..., "right": ..., "judged": 100}}`` when, of the last 100 answers whose rightness came
+    back, fewer were right than ``target_precision`` less 0.15; ``None`` while they were not, or are fewer. The records may
+    come in any order: the last answers are those settled last. Every record given is judged, so leave out those whose
+    answers the promise does not cover; ask for each attribute in turn."""
+    text = stale_realized_json(_schema_json(schema), attribute, records, target_precision)
+    return None if text is None else cast(dict[str, Any], json.loads(text))
 
 
 def usage(schema: Schema, records: Records) -> dict[str, AttributeUsage]:

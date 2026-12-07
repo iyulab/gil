@@ -99,7 +99,7 @@ type may change shape or be removed in any release without a migration note.
 | `GIL0003` | Recording and pricing: `ITelemetrySink` and `SqliteTelemetryStore`, the call recorders, `EnergyModel`, `EmbeddingGeneratorModel`, statistics, rebuilding a memory from the feedback log |
 | `GIL0004` | The memory of confirmed answers: `IMemory`, `MemoryMatch`, `LexicalMemory`, `EmbeddingMemory`, `CircuitBreakingMemory` |
 | `GIL0005` | Asking advice in the decision core: `AskPlanner`, `AskAdvice` |
-| `GIL0010` | Watching the realized precision in the decision core: a `Keeper` that says, as a stale reason, when the answers stopped keeping the promise (`SelectionOptions.WatchRealized`, `Stale.Realized`) |
+| `GIL0010` | Watching the realized precision in the decision core: a `Keeper` that says, as a stale reason, when the answers stopped keeping the promise (`SelectionOptions.WatchRealized`, `Stale.Realized`), and the same without a `Keeper` (`Keeper.StaleRealized`) |
 | `GIL0014` | A threshold for a judge outside Gil, chosen from its scores and what people settled (`Replay.SelectScoreThreshold`, `Replay.ScoredDecisions`, `ScoredDecision`, `Record.Scores`) |
 | `GIL0016` | Uncounted batches in the decision core: a selection or a `Keeper` that takes the records of named batches into memory without counting them (`SelectionOptions.UncountedBatches`) |
 
@@ -536,7 +536,8 @@ When nobody names the edition, the settlements still show it: the memory answers
 the answers come back corrected. Set `SelectionOptions.WatchRealized` for the `Keeper` (experimental, `GIL0010`) and
 `Keeper.Stale()` says so before any other reason — `Stale.Realized` names the attribute when, of its last 100 answers
 whose rightness came back (accepted, corrected, or checked against the answer in view), fewer were right than the target
-less 0.15. It needs the settlement kinds; records settled with none, or filled by the host, leave it silent. Choosing
+less 0.15. Without a `Keeper`, `Keeper.StaleRealized(schema, attribute, records, target)` says the same of one attribute
+from the settled records alone. It needs the settlement kinds; records settled with none, or filled by the host, leave it silent. Choosing
 again does not mend a revision: start a keeper on the new edition's records. On public food inspections and public workplace injury reports, a
 window of 100 at a target of 0.9 fell under 0.75 within 54 and 163 records of the revision, with no new edition started; on
 thirteen public streams with no revision it never did, though three of them say little: one gave it no answers and two fewer than 1,000. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before starting anew.

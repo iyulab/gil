@@ -183,6 +183,10 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "gil_keeper_schema")]
     internal static partial int KeeperSchema(KeeperHandle keeper, nint* output);
 
+    [LibraryImport(Library, EntryPoint = "gil_stale_realized")]
+    internal static partial int StaleRealized(
+        SchemaHandle schema, Str attribute, RecordsHandle records, double targetPrecision, nuint* resultLen);
+
     [LibraryImport(Library, EntryPoint = "gil_usage")]
     internal static partial int Usage(SchemaHandle schema, RecordsHandle records, nuint* resultLen);
 
