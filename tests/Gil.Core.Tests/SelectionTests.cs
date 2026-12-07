@@ -308,16 +308,17 @@ public sealed class SelectionTests
     public void The_usage_counts_give_what_the_C_ABI_gave()
     {
         var call = Of("usage").Single();
+        using var schema = new Schema("ticket", [new AttributeDefinition("team", AttributeRole.Decided)]);
         using var records = SettledRecords.FromJsonLines(
             string.Join("\n", call["records"]!.AsArray().Select(r => r!.ToJsonString())));
-        Same(Usage.CountJson(records), call["result"], "usage");
-        var counted = Usage.Count(records);
+        Same(Usage.CountJson(schema, records), call["result"], "usage");
+        var counted = Usage.Count(schema, records);
         Same(JsonSerializer.Serialize(counted, CoreJson.Default.IReadOnlyDictionaryStringAttributeUsage), call["result"], "typed usage");
         var team = counted["team"];
         team.Abstained.Should().Be(team.Decisions - team.Answered);
         team.Realized.Should().Be(team.RightWeight / team.JudgedWeight);
         using var none = SettledRecords.From([]);
-        Usage.Count(none).Should().BeEmpty();
+        Usage.Count(schema, none).Should().BeEmpty();
     }
 
     [Fact]
@@ -326,11 +327,24 @@ public sealed class SelectionTests
         // The answer kept from view is the check's suggestion, and every reader judges the check against it: a record that
         // kept it and not the layer counts as answered and as a first check, as an audit of it is judged.
         const string kept = """{"id":"k1","settled_at":1,"values":{"team":"network"},"settlements":{"team":"Check"},"probabilities":{"team":0.1},"suggested":{"team":"network"}}""";
+        using var schema = new Schema("ticket", [new AttributeDefinition("team", AttributeRole.Decided)]);
         using var records = SettledRecords.FromJsonLines(kept);
-        var team = Usage.Count(records)["team"];
+        var team = Usage.Count(schema, records)["team"];
         (team.Decisions, team.Answered, team.Abstained).Should().Be((1, 1, 0));
         (team.FirstChecks, team.FirstChecksRight, team.FirstChecksWithoutAnswer).Should().Be((1, 1, 0));
         team.Realized.Should().Be(1.0);
+    }
+
+    [Fact]
+    public void A_check_of_a_class_is_right_when_the_value_settled_is_of_the_class()
+    {
+        const string held = """{"id":"k1","settled_at":1,"values":{"code":"8471"},"settlements":{"code":"Check"},"probabilities":{"code":0.1},"suggested":{"code":"84"}}""";
+        using var records = SettledRecords.FromJsonLines(held);
+        var code = new AttributeDefinition("code", AttributeRole.Decided);
+        using var coarse = new Schema("item", [code with { Coarse = new CoarseLevel { Prefix = 2 } }]);
+        using var plain = new Schema("item", [code]);
+        Usage.Count(coarse, records)["code"].FirstChecksRight.Should().Be(1);
+        Usage.Count(plain, records)["code"].FirstChecksRight.Should().Be(0);
     }
 
     [Fact]

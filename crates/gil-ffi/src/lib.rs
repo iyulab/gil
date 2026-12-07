@@ -63,7 +63,7 @@ pub const GIL_BROKEN: i32 = iyulab_ffi_support::BROKEN;
 
 /// The version of this interface — its functions, structures and statuses. It changes whenever a binding built for one
 /// version would misread the library of another.
-pub const GIL_ABI_VERSION: u32 = 8;
+pub const GIL_ABI_VERSION: u32 = 9;
 
 /// [`GilCandidate::source`]: no layer.
 pub const GIL_SOURCE_NONE: u8 = 0;
@@ -1810,19 +1810,25 @@ pub unsafe extern "C" fn gil_keeper_schema(
 }
 
 /// Keeps as the result the usage counts of the decisions `records` settled, by attribute — a JSON object of attribute to
-/// counts in the core's `serde` form.
+/// counts in the core's `serde` form. `schema` is the one they were settled on: a check of a coarse level's answer is
+/// judged by the class it gives the settled value.
 ///
 /// # Safety
-/// `records` is a live records handle; `result_len` points to one writable `usize`.
+/// `schema` and `records` are live handles; `result_len` points to one writable `usize`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gil_usage(records: *const GilRecords, result_len: *mut usize) -> i32 {
+pub unsafe extern "C" fn gil_usage(
+    schema: *const GilSchema,
+    records: *const GilRecords,
+    result_len: *mut usize,
+) -> i32 {
     call(|| {
         if result_len.is_null() {
             return Err(argument("result_len is null"));
         }
         // SAFETY: forwarded from the caller, for every pointer below.
+        let schema = &unsafe { handle(schema, "schema") }?.0;
         let records = &unsafe { handle(records, "records") }?.0;
-        unsafe { result(&json!(usage(records)), result_len) }
+        unsafe { result(&json!(usage(schema, records)), result_len) }
     })
 }
 

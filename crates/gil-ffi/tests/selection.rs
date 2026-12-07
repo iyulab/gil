@@ -397,13 +397,15 @@ fn the_usage_counts_come_back_as_the_core_gives_them() {
     let mut records = ptr::null_mut();
     ok(unsafe { gil_records_new(s(&lines), &mut records) });
     let mut len = 0;
-    let status = unsafe { gil_usage(records, &mut len) };
+    let core_schema = schema(&fixture("golden.jsonl"), |_| false);
+    let handles = Handles::new(&core_schema, &early());
+    let status = unsafe { gil_usage(handles.schema, records, &mut len) };
     let core_records: Vec<Record> = lines
         .lines()
         .map(|l| serde_json::from_str(l).unwrap())
         .collect();
     let counts = result(status, len);
-    assert_eq!(counts, json!(usage(&core_records)));
+    assert_eq!(counts, json!(usage(&core_schema, &core_records)));
     // `u7` is a first check that kept the answer without its layer: an answered decision and a first check, judged against
     // the kept answer as an audit of it is (it fell out of both when the answered condition asked for the layer).
     let team = &counts["team"];
@@ -412,7 +414,9 @@ fn the_usage_counts_come_back_as_the_core_gives_them() {
     assert_eq!(team["first_checks_without_answer"], json!(0), "{team}");
     unsafe { gil_records_free(records) };
 
-    let status = unsafe { gil_usage(ptr::null(), &mut len) };
+    let status = unsafe { gil_usage(handles.schema, ptr::null(), &mut len) };
+    assert_eq!(status, GIL_INVALID_ARGUMENT);
+    let status = unsafe { gil_usage(ptr::null(), ptr::null(), &mut len) };
     assert_eq!(status, GIL_INVALID_ARGUMENT);
 }
 

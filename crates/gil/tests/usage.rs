@@ -2,11 +2,20 @@
 //! settlements that say whether the answer was right.
 
 use gil::decider::Source;
-use gil::schema::Record;
 use gil::schema::SettlementKind::{
     self, Accept, AcceptOther, Check, Correct, CorrectOther, Enter, Fill, Reject,
 };
+use gil::schema::{Attribute, AttributeRole, CoarseLevel, Record, Schema};
 use gil::usage::usage;
+
+/// The form of these records: `team`, decided, with the coarse `level` when there is one.
+fn schema(level: Option<CoarseLevel>) -> Schema {
+    let team = Attribute {
+        coarse: level,
+        ..Attribute::new("team", AttributeRole::Decided)
+    };
+    Schema::new("ticket", vec![team]).unwrap()
+}
 
 /// A record of its own decision settling `team` as `settled` by `settlement`, with this decider's `answer` in view when
 /// there is one.
@@ -66,7 +75,7 @@ fn every_settlement_kind_lands_where_its_meaning_puts_it() {
         // Neither settled nor answered: not a decision the record speaks of.
         d(None, None, None, 1.0),
     ];
-    let counts = usage(&records);
+    let counts = usage(&schema(None), &records);
     let team = &counts["team"];
     assert_eq!(
         (team.decisions, team.answered, team.abstained()),
@@ -89,7 +98,7 @@ fn an_accepted_answer_counts_without_its_layer_kept() {
     let mut record = d(Some("network"), Some("network"), Some(Accept), 1.0);
     record.sources.clear();
     record.promises.clear();
-    let counts = usage([&record]);
+    let counts = usage(&schema(None), [&record]);
     assert_eq!((counts["team"].answered, counts["team"].promised), (1, 0));
     assert_eq!(counts["team"].realized(), Some(1.0));
 }
@@ -98,16 +107,19 @@ fn an_accepted_answer_counts_without_its_layer_kept() {
 fn a_check_with_no_suggestion_kept_is_not_judged() {
     let mut record = d(Some("network"), Some("network"), Some(Check), 0.5);
     record.suggested.clear();
-    let counts = usage([&record]);
+    let counts = usage(&schema(None), [&record]);
     assert_eq!((counts["team"].answered, counts["team"].checked), (1, 0));
     assert_eq!(counts["team"].realized(), None);
 }
 
 #[test]
 fn nothing_judged_realizes_nothing() {
-    let counts = usage([&d(Some("network"), Some("network"), Some(Fill), 1.0)]);
+    let counts = usage(
+        &schema(None),
+        [&d(Some("network"), Some("network"), Some(Fill), 1.0)],
+    );
     assert_eq!(counts["team"].realized(), None);
-    assert!(usage(std::iter::empty()).is_empty());
+    assert!(usage(&schema(None), std::iter::empty()).is_empty());
 }
 
 #[test]
@@ -123,7 +135,7 @@ fn a_value_settled_over_another_suggestion_is_counted_on_its_own_and_grades_no_a
         other("facilities", "security", CorrectOther),
         over_answer,
     ];
-    let counts = usage(&records);
+    let counts = usage(&schema(None), &records);
     let team = &counts["team"];
     assert_eq!((team.accepted_other, team.corrected_other), (2, 1));
     assert_eq!((team.decisions, team.answered), (4, 2));
@@ -158,7 +170,7 @@ fn a_check_with_a_probability_no_draw_has_is_not_judged() {
     // infinitely many decisions (0), fewer than none (negative) or less than one (above 1).
     for probability in [0.0, -0.5, 4.0] {
         let record = d(Some("network"), Some("network"), Some(Check), probability);
-        let counts = usage([&record]);
+        let counts = usage(&schema(None), [&record]);
         assert_eq!(counts["team"].checked, 0, "{probability}");
         assert_eq!(counts["team"].realized(), None, "{probability}");
     }
@@ -201,7 +213,7 @@ fn a_first_check_is_told_from_a_later_audit_by_when_the_id_was_first_settled() {
         ),
         unanswered,
     ];
-    let team = &usage(&records)["team"];
+    let team = &usage(&schema(None), &records)["team"];
     assert_eq!(team.audits, 1);
     assert_eq!((team.first_checks, team.first_checks_right), (2, 1));
     assert_eq!(team.first_checks_without_answer, 1);
@@ -218,7 +230,7 @@ fn a_first_check_that_keeps_the_answer_without_its_layer_is_answered() {
     let mut kept = d(Some("network"), Some("network"), Some(Check), 0.1);
     kept.sources.clear();
     kept.promises.clear();
-    let team = &usage([&kept])["team"];
+    let team = &usage(&schema(None), [&kept])["team"];
     assert_eq!((team.decisions, team.answered, team.abstained()), (1, 1, 0));
     assert_eq!(
         (
@@ -246,7 +258,7 @@ fn an_audit_that_keeps_the_answer_is_not_another_decision_but_judges_it() {
             20,
         ),
     ];
-    let team = &usage(&records)["team"];
+    let team = &usage(&schema(None), &records)["team"];
     // One decision, audited once; the audit judges the answer like any check: wrong, weighing 1 ÷ 0.05.
     assert_eq!((team.decisions, team.answered, team.audits), (1, 1, 1));
     assert_eq!(
@@ -270,7 +282,7 @@ fn of_two_settlements_at_the_same_moment_the_earlier_given_is_first() {
             10,
         ),
     ];
-    let team = &usage(&records)["team"];
+    let team = &usage(&schema(None), &records)["team"];
     assert_eq!((team.first_checks, team.audits, team.decisions), (1, 1, 1));
 }
 
@@ -321,7 +333,7 @@ fn answers_shown_under_a_promise_display_draw_are_counted_by_the_draw() {
         // Accepted with no draw kept: counted as before, in no display entry.
         d(Some("network"), Some("network"), Some(Accept), 1.0),
     ];
-    let team = &usage(&records)["team"];
+    let team = &usage(&schema(None), &records)["team"];
     assert_eq!(team.accepted, 4);
     assert_eq!(
         team.promise_display,
@@ -361,7 +373,7 @@ fn a_promise_display_is_read_only_where_the_answer_had_a_promise() {
     promised
         .promise_shown
         .insert("team".to_owned(), PromiseShown::new(true, 0.5).unwrap());
-    let team = &usage(&[unpromised, promised])["team"];
+    let team = &usage(&schema(None), &[unpromised, promised])["team"];
     assert_eq!((team.accepted, team.promised), (2, 1));
     assert_eq!(team.promise_display.len(), 1);
     assert_eq!(
@@ -371,4 +383,42 @@ fn a_promise_display_is_read_only_where_the_answer_had_a_promise() {
         ),
         (1, 0)
     );
+}
+
+#[test]
+fn a_check_of_a_class_is_right_when_the_value_settled_is_of_the_class() {
+    let table = CoarseLevel {
+        classes: Some([("8471".to_owned(), "84".to_owned())].into()),
+        ..CoarseLevel::default()
+    };
+    for level in [CoarseLevel::by_prefix(2), table] {
+        let mut audit = d(Some("84"), Some("8471"), Some(Check), 0.5);
+        let shown = d(Some("84"), Some("8471"), Some(Accept), 1.0);
+        audit.id = shown.id.clone();
+        audit.settled_at = 1;
+        let records = [
+            d(Some("84"), Some("8471"), Some(Check), 0.5), // the class kept from view, a value of it settled
+            d(Some("84"), Some("9001"), Some(Check), 0.5), // a value of another class
+            d(Some("8471"), Some("8471"), Some(Check), 0.5), // a value kept from view, and settled
+            d(Some("8472"), Some("8471"), Some(Check), 0.5), // another value of the same class is not the answer
+            shown,
+            audit,
+        ];
+        let team = &usage(&schema(Some(level)), &records)["team"];
+        assert_eq!((team.first_checks, team.first_checks_right), (4, 2));
+        assert_eq!((team.audits, team.checked, team.checked_right), (1, 5, 3));
+        assert_eq!((team.right_weight, team.judged_weight), (7.0, 11.0));
+
+        // With no coarse level there is no class to be right about.
+        let team = &usage(&schema(None), &records)["team"];
+        assert_eq!((team.first_checks_right, team.checked_right), (1, 1));
+    }
+}
+
+#[test]
+fn an_attribute_the_schema_does_not_have_is_counted() {
+    let mut record = d(Some("network"), Some("network"), Some(Accept), 1.0);
+    record.settlements.insert("queue".to_owned(), Enter);
+    record.values.insert("queue".to_owned(), "q1".to_owned());
+    assert_eq!(usage(&schema(None), [&record])["queue"].entered, 1);
 }

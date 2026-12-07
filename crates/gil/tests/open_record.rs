@@ -1308,6 +1308,7 @@ fn what_was_in_view_at_settling_goes_on_the_record_and_the_counts_read_it() {
     let mut decider = Decider::new(KeyMemory::default(), None);
     decider.rebuild(&schema, &history);
 
+    let form = schema.clone();
     let mut open = OpenRecord::new(schema, "d2", DAY);
     let shown = open
         .observe(&mut decider, "channel", Some("phone"))
@@ -1323,7 +1324,7 @@ fn what_was_in_view_at_settling_goes_on_the_record_and_the_counts_read_it() {
     assert_eq!(saved.suggested["team"], "network");
     assert_eq!(saved.sources["team"], shown.source);
     assert_eq!(saved.promises["team"], 0.9);
-    let counts = gil::usage::usage([&saved]);
+    let counts = gil::usage::usage(&form, [&saved]);
     assert_eq!((counts["team"].accepted, counts["team"].promised), (1, 1));
 
     // Another's suggestion keeps the value, no layer; an abstention keeps nothing.

@@ -53,7 +53,8 @@ pub struct Keep {
     pub rule: ThresholdRule,
     /// Experimental. Whether [`Keeper::stale`] also says when the answers stopped keeping the promise
     /// ([`Stale::Realized`]): of the last [`REALIZED_WINDOW`] answers of an attribute whose rightness came back —
-    /// accepted (right), corrected (wrong), checked (right when the check agrees with the answer in view) — fewer than
+    /// accepted (right), corrected (wrong), checked (right when the check agrees with the answer kept from view: the same
+    /// value or, where the answer was a coarse level's class, a value of that class) — fewer than
     /// the target less [`REALIZED_MARGIN`] were right. It needs the settlement kinds: records settled with none, or
     /// filled by the host, leave it silent. The reason stands while the window stays below; choosing again does not mend
     /// a revision of the code lists, a keeper started on the new edition's records does. False never says it.
@@ -455,6 +456,7 @@ impl Keeper {
     /// [`Stale::Realized`] for `attribute` when its last [`REALIZED_WINDOW`] judged answers fall under the target less
     /// [`REALIZED_MARGIN`]; `None` while they do not, or are fewer.
     fn realized(&self, attribute: &str) -> Option<Stale> {
+        let level = self.schema.attribute(attribute).coarse.as_ref();
         let mut right = 0;
         let mut judged = 0;
         for record in self.order.iter().rev().map(|&i| &self.records[i]) {
@@ -464,10 +466,8 @@ impl Keeper {
             let correct = match record.settlements.get(attribute) {
                 Some(SettlementKind::Accept) => true,
                 Some(SettlementKind::Correct) => false,
-                Some(SettlementKind::Check) => match record.suggested.get(attribute) {
-                    Some(shown) if record.check_weight(attribute).is_some() => {
-                        record.values.get(attribute) == Some(shown)
-                    }
+                Some(SettlementKind::Check) => match record.agrees(attribute, level) {
+                    Some(agrees) if record.check_weight(attribute).is_some() => agrees,
                     _ => continue,
                 },
                 _ => continue,
@@ -1212,6 +1212,31 @@ mod tests {
             keeper.settle(&mut decider, second);
             assert!(!matches!(keeper.stale(), Some(Stale::Realized { .. })));
         }
+    }
+
+    #[test]
+    fn the_watch_takes_a_check_of_a_class_as_right_when_a_value_of_the_class_was_settled() {
+        // Every answer was the class of the network and the hardware teams, kept from view; `network` was settled.
+        let mut checks = judged(0, &[true; REALIZED_WINDOW]);
+        for record in &mut checks {
+            record
+                .settlements
+                .insert("team".into(), SettlementKind::Check);
+            record.suggested.insert("team".into(), "infra".into());
+        }
+        let mut keeper = Keeper::new(coarse_schema(), watching());
+        keeper.settle(&mut decider(), &checks);
+        assert!(!matches!(keeper.stale(), Some(Stale::Realized { .. })));
+
+        for record in &mut checks {
+            record.suggested.insert("team".into(), "account".into());
+        }
+        let mut keeper = Keeper::new(coarse_schema(), watching());
+        keeper.settle(&mut decider(), &checks);
+        assert!(matches!(
+            keeper.stale(),
+            Some(Stale::Realized { right: 0, .. })
+        ));
     }
 
     /// `records` of the batch `batch`.

@@ -71,4 +71,4 @@ def test_a_settled_at_that_is_not_a_time_says_what_it_takes(found: object) -> No
 
 
 def test_no_records_count_nothing() -> None:
-    assert gil.usage(gil.records([])) == {}
+    assert gil.usage(SCHEMA, gil.records([])) == {}

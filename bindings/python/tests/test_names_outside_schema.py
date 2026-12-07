@@ -33,7 +33,7 @@ def lines(decided: str) -> list[dict[str, object]]:
 
 def names_outside(schema: gil.Schema, records: gil.Records) -> set[str]:
     held = {attribute["name"] for attribute in json.loads(schema.json)["attributes"]}
-    return set(gil.usage(records)) - held
+    return set(gil.usage(schema, records)) - held
 
 
 def test_a_misspelt_name_is_read_by_nothing_and_found_by_comparing_names() -> None:

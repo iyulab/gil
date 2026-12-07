@@ -1039,10 +1039,11 @@ fn tuning_stale_carried_json(tuning_json: &str, schema_json: &str) -> PyResult<O
         .map(|s| serde_json::to_string(&s).expect("a reason serializes")))
 }
 
-/// The usage counts of the decisions the records settled, by attribute, as JSON.
+/// The usage counts of the decisions the records settled on the schema, by attribute, as JSON.
 #[pyfunction]
-fn usage_json(records: &Records) -> String {
-    serde_json::to_string(&usage(&records.records)).expect("counts serialize")
+fn usage_json(schema_json: &str, records: &Records) -> PyResult<String> {
+    let schema = schema(schema_json).map_err(invalid)?;
+    Ok(serde_json::to_string(&usage(&schema, &records.records)).expect("counts serialize"))
 }
 
 #[pymodule]

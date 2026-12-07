@@ -26,7 +26,7 @@ One JSON object per line, one line per settlement:
 | `probabilities` | object of numbers | no | For an attribute settled as a `Check`, the probability it was drawn with — above 0 and at most 1; a line with one outside that is refused |
 | `arrival` | string array | no | The attributes with a value, in the order their current values arrived, oldest first |
 | `batch` | string | no | The batch the record was settled in — records settled together, several at once from one source |
-| `suggested` | object of strings | no | For each decided attribute settled with a suggestion in view, the value suggested — Gil's answer, or what the application showed in its place (the kind says which); for a coarse level, the class shown. For a `Check`, Gil's answer that was kept from the person who settled it, which the check is judged against |
+| `suggested` | object of strings | no | For each decided attribute settled with a suggestion in view, the value suggested — Gil's answer, or what the application showed in its place (the kind says which); for a coarse level, the class shown. For a `Check`, Gil's answer that was kept from the person who settled it, which the check is judged against: right when the same value was settled or, where the answer was a class, a value of that class |
 | `sources` | object of layer names | no | For each decided attribute settled with Gil's answer in view — or, for a `Check`, kept from view — the layer that gave it: `KeyMemory`, `SimilarRecord` or `Model` |
 | `promises` | object of numbers | no | For each decided attribute settled with Gil's answer in view — or, for a `Check`, kept from view — the precision promised for it when it was given (the tuning's promise for its layer), in [0, 1] |
 | `scores` | object of numbers | no | For each decided attribute settled with an answer from a judge outside Gil in view (its `sources` entry is `Model`), the score the judge gave that answer when it was shown, on the judge's own scale — higher means surer; it is not a probability and is read for no other layer (experimental) |
@@ -54,7 +54,7 @@ not checked against a schema: a record outlives the form it was settled on, and 
 an attribute the current schema no longer has. A name the schema does not hold is read by nothing — settling, choosing
 thresholds and answering skip it — and nothing says so, which is how a misspelt name (`Team` for `team`) shows up only as
 an attribute with no decisions to replay. To check, compare the names the records hold with the schema's: in Python,
-`set(gil.usage(records))` against the `name` of each attribute in the schema's JSON; `usage` counts under every name a
+`set(gil.usage(schema, records))` against the `name` of each attribute in the schema's JSON; `usage` counts under every name a
 settlement carries.
 
 The last seven entries are read from `Gil` 0.27.0 and `iyulab-gil` 0.9.0; earlier versions refuse a line that carries

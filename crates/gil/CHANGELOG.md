@@ -15,12 +15,22 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
   migrate**: remove the setting, also from any stored schema that holds it; the answer's candidates then end with the
   usual ones.
 
+- **`usage::usage` takes the schema the records were settled on.** It needs to know which class a value is of (see
+  Fixed). Python's `gil.usage` and the C ABI's `gil_usage` take it too, first; the C ABI is version 9. **To migrate**:
+  `usage(&schema, &records)` in place of `usage(&records)`, in Python `gil.usage(schema, records)`; for records settled
+  on several editions of a form, count each edition's with its own schema.
+
 ### Fixed
 
 - **The realized-precision watch reads the answers settled last, not the ones handed over last.** A `Keeper` takes records
   in any order, but `Keep::watch_realized` judged the last 100 answers in the order they came in, so a host that loads its
   records in another order than they were settled in could have an older hundred judged. They are now taken by
   `settled_at`, as the replays take them. A host whose records come in as they are settled sees no change.
+- **A check of a coarse level's answer is right when the value settled is of the class.** Such a check keeps the class as
+  the answer it is judged against, and the class was compared with the settled value itself, so every one counted as
+  wrong: `realized()` and `first_checks_right` read too low for an attribute whose class answers were checked, and
+  the realized-precision watch could speak though the classes were right. An attribute with no coarse level counts as
+  before. Counts already made from such checks are wrong; count the records again.
 
 ### Documentation
 

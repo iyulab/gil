@@ -445,7 +445,9 @@ fn usage_counts_read_back() {
         .settlements
         .insert("team".to_owned(), SettlementKind::Accept);
     record.promises.insert("team".to_owned(), 0.85);
-    let counts = usage([&record]);
+    let team = Attribute::new("team", AttributeRole::Decided);
+    let schema = Schema::new("ticket", vec![team]).unwrap();
+    let counts = usage(&schema, [&record]);
     let (written, read) = round_trip(&counts);
     assert_eq!(read, counts);
     assert_eq!(written["team"]["accepted"], 1);

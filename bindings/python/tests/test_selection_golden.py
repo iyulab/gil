@@ -89,7 +89,7 @@ def test_the_selections_give_what_the_c_abi_gave(
                 gil.select_key_concentrations(schema, attribute, records)
             ) == same(call["result"]), what
         elif kind == "usage":
-            assert same(gil.usage(gil.records(call["records"]))) == same(
+            assert same(gil.usage(schema, gil.records(call["records"]))) == same(
                 call["result"]
             ), what
         else:

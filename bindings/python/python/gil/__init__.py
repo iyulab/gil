@@ -1295,13 +1295,17 @@ class AttributeUsage(TypedDict):
     promise_display: list[PromiseDisplay]
 
 
-def usage(records: Records) -> dict[str, AttributeUsage]:
-    """The usage counts of the decisions ``records`` settled, by attribute. A record keeps what was in view when it was
+def usage(schema: Schema, records: Records) -> dict[str, AttributeUsage]:
+    """The usage counts of the decisions ``records`` settled on ``schema``, by attribute. A record keeps what was in view when it was
     settled — ``suggested``, ``sources`` and ``promises`` — beside how each attribute was settled; an attribute counts as
     answered when its record names the layer the answer came from, or was accepted or corrected, and as turned down when
     the answer was in view and nothing was settled. The realized precision is ``right_weight / judged_weight``; it
     should be read against ``promise_sum / promised``. The answers whose promise was measured on records kept in another
     store (``promise_carried`` at settling) are counted again apart — ``carried_promised``, ``carried_promise_sum``,
     ``carried_right_weight`` and ``carried_judged_weight`` — so what was measured on this store's own records is the
-    whole less these."""
-    return cast(dict[str, AttributeUsage], json.loads(usage_json(records)))
+    whole less these.
+
+    A check was right when the answer kept from view was settled or, where the answer was a coarse level's class, a value
+    of that class; ``schema`` says which class a value is of. An attribute it does not have is counted as one with no
+    coarse level."""
+    return cast(dict[str, AttributeUsage], json.loads(usage_json(_schema_json(schema), records)))

@@ -1057,7 +1057,7 @@ pub struct Record {
     /// For each decided attribute settled with a suggestion in view, the value suggested — this decider's answer, or what
     /// the host showed in its place (the kind says which). For a coarse level, the class shown. For a
     /// [`SettlementKind::Check`], this decider's answer that was kept from the person who settled it, which the check is
-    /// judged against.
+    /// judged against: right when the same value was settled or, where the answer was a class, a value of that class.
     #[cfg_attr(
         feature = "serde",
         serde(
@@ -1174,6 +1174,16 @@ impl Record {
     pub(crate) fn check_weight(&self, attribute: &str) -> Option<f64> {
         let probability = self.probabilities.get(attribute).copied().unwrap_or(1.0);
         drawn(probability).then(|| 1.0 / probability)
+    }
+
+    /// Whether what `attribute` was settled as bears out the answer the record keeps for it ([`Record::suggested`]) —
+    /// what a check is judged by: the same value or, for an attribute with a coarse `level`, a value of the class kept.
+    /// `None` when the record keeps no answer.
+    pub(crate) fn agrees(&self, attribute: &str, level: Option<&CoarseLevel>) -> Option<bool> {
+        let answer = self.suggested.get(attribute)?;
+        Some(self.values.get(attribute).is_some_and(|settled| {
+            settled == answer || level.is_some_and(|level| level.of(settled) == *answer)
+        }))
     }
 
     /// The record as memory remembers it: the values (and sets) the application filled ([`SettlementKind::Fill`]) are

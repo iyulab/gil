@@ -5,8 +5,8 @@
 //! came from and the promise it was made under ([`Record::suggested`], [`Record::sources`], [`Record::promises`]) has
 //! what [`usage`] counts — no values, no text — and can send the counts on. The counting follows the settlement kinds'
 //! meaning: an accepted answer was right and a corrected one wrong; a check — settled again by someone who did not see
-//! the answer, drawn with a known probability — was right when it agrees with the answer, and counts as one ÷ that
-//! probability decisions; a fill (settled by the host without a person) and a reject (turned down — the record keeps the
+//! the answer, drawn with a known probability — was right when it agrees with the answer (the same value or, where the
+//! answer was a coarse level's class, a value of that class), and counts as one ÷ that probability decisions; a fill (settled by the host without a person) and a reject (turned down — the record keeps the
 //! answer in view and no value) say nothing about whether the answer was right and are left out of the precision, as is
 //! a value settled over a suggestion that was not this decider's (kept or changed — counted on their own, answered or
 //! not, so a host sees how its other suggestions fare in the same form).
@@ -21,7 +21,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::schema::{Record, SettlementKind};
+use crate::schema::{Record, Schema, SettlementKind};
 
 /// One attribute's counts.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -81,7 +81,7 @@ pub struct AttributeUsage {
     pub first_checks_without_answer: usize,
     /// Checks that came after the decision's first settlement (the same id settled again, later): audits of the settler.
     /// Not another decision — the decision was counted at its first settlement — but, like every check, judged against
-    /// the answer the record keeps (`checked`, weighted), as the threshold replays and a keeper's watch judge it.
+    /// the answer the record keeps (`checked`, weighted), as a keeper's watch judges it.
     pub audits: usize,
     /// The answers accepted or corrected with their promise drawn at random to be displayed or not, one entry per draw
     /// probability, lowest first.
@@ -169,7 +169,13 @@ impl AttributeUsage {
 /// from, or was settled as accepted or corrected, or as a check that keeps the answer; a check is judged against the suggestion the record keeps. A
 /// decision's first settlement is the earliest `settled_at` among the records of its id that settle the attribute
 /// (the earlier given, when two tie).
+///
+/// `schema` is the one the records were settled on: it says the class of a value, which a check of a coarse level's
+/// answer is judged by. A record does not say whether the answer it keeps was a value or a class, so where a value is
+/// itself the name of a class that holds others, a check of that value that settled another of the class counts as
+/// right. An attribute the schema does not have is counted too, as one with no coarse level.
 pub fn usage<'a>(
+    schema: &Schema,
     records: impl IntoIterator<Item = &'a Record>,
 ) -> BTreeMap<String, AttributeUsage> {
     let records: Vec<&Record> = records.into_iter().collect();
@@ -195,18 +201,18 @@ pub fn usage<'a>(
         for attribute in attributes {
             let kind = record.settlements.get(attribute).copied();
             let u = out.entry(attribute.clone()).or_default();
+            let level = schema.find(attribute).and_then(|a| a.coarse.as_ref());
             if kind == Some(SettlementKind::Check) {
                 if first[&(record.id.as_str(), attribute.as_str())].1 != at {
                     // The same decision settled again: an audit of the settler, not another decision. It judges the
-                    // answer it keeps like any check, so the realized precision reads checks as the replays do.
+                    // answer it keeps like any check.
                     u.audits += 1;
-                    let suggested = record.suggested.get(attribute);
                     if let Some(weight) = record.check_weight(attribute)
-                        && suggested.is_some()
+                        && let Some(right) = record.agrees(attribute, level)
                     {
                         u.checked += 1;
                         u.judged_weight += weight;
-                        if record.values.get(attribute) == suggested {
+                        if right {
                             u.checked_right += 1;
                             u.right_weight += weight;
                         }
@@ -223,8 +229,8 @@ pub fn usage<'a>(
                 Some(SettlementKind::CorrectOther) => u.corrected_other += 1,
                 _ => {}
             }
-            // A check keeps the answer in `suggested`, which is what every other reader judges it against (an audit
-            // above, the threshold replays, a keeper's watch), so it was answered with or without its layer.
+            // A check keeps the answer in `suggested`, which is what every reader judges it against (an audit above, a
+            // keeper's watch), so it was answered with or without its layer.
             let answered = record.sources.contains_key(attribute)
                 || matches!(kind, Some(SettlementKind::Accept | SettlementKind::Correct))
                 || (kind == Some(SettlementKind::Check)
@@ -281,22 +287,16 @@ pub fn usage<'a>(
                     }
                 }
                 Some(SettlementKind::Check) => {
-                    let suggested = record.suggested.get(attribute);
-                    let right = suggested.is_some() && record.values.get(attribute) == suggested;
-                    if suggested.is_some() {
+                    if let Some(right) = record.agrees(attribute, level) {
                         u.first_checks += 1;
-                        if right {
-                            u.first_checks_right += 1;
-                        }
-                    }
-                    if let Some(weight) = record.check_weight(attribute)
-                        && suggested.is_some()
-                    {
-                        u.checked += 1;
-                        u.judged_weight += weight;
-                        if right {
-                            u.checked_right += 1;
-                            u.right_weight += weight;
+                        u.first_checks_right += usize::from(right);
+                        if let Some(weight) = record.check_weight(attribute) {
+                            u.checked += 1;
+                            u.judged_weight += weight;
+                            if right {
+                                u.checked_right += 1;
+                                u.right_weight += weight;
+                            }
                         }
                     }
                 }

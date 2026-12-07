@@ -232,7 +232,7 @@ fn the_selections_fixture_is_up_to_date() {
     .join("\n");
     let mut kept = ptr::null_mut();
     assert_eq!(unsafe { gil_records_new(s(&lines), &mut kept) }, GIL_OK);
-    let counts = result(unsafe { gil_usage(kept, &mut len) });
+    let counts = result(unsafe { gil_usage(schema, kept, &mut len) });
     unsafe { gil_records_free(kept) };
     let records: Vec<Value> = lines
         .lines()

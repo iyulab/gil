@@ -101,7 +101,7 @@ internal static class ReadmeExample
         // What was in view goes on the record it is settled on; the saved records are what the counts read.
         ticket.Settle(decider, "team", SettlementKind.Accept, DateTimeOffset.UtcNow, value: "network", shown: team, promise: promise);
         using var ledger = SettledRecords.From([ticket.Snapshot()]);
-        var counts = Usage.Count(ledger);
+        var counts = Usage.Count(schema, ledger);
 
         using var keeper = new Keeper(keyed, options);
         keeper.Settle(decider, saved);

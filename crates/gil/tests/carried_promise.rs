@@ -135,7 +135,7 @@ fn usage_counts_the_promises_carried_from_another_store_apart() {
         answered("e", SettlementKind::Correct, 0.8, true),
         answered("f", SettlementKind::Correct, 0.8, true),
     ];
-    let team = &usage(&records)["team"];
+    let team = &usage(&schema(), &records)["team"];
     assert_eq!((team.promised, team.carried_promised), (6, 3));
     assert!((team.carried_promise().unwrap() - 0.8).abs() < 1e-12);
     assert!((team.promise().unwrap() - 0.85).abs() < 1e-12);
@@ -149,7 +149,7 @@ fn usage_counts_the_promises_carried_from_another_store_apart() {
     );
 
     // Nothing carried: the carried counts are empty and the whole is what it was.
-    let own = usage(&records[..3])["team"].clone();
+    let own = usage(&schema(), &records[..3])["team"].clone();
     assert_eq!(own.carried_promised, 0);
     assert_eq!(own.carried_realized(), None);
     assert_eq!(own.carried_promise(), None);

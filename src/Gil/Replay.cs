@@ -332,16 +332,19 @@ public static class Usage
     /// in view when it was settled (<see cref="Record.Suggested"/>, <see cref="Record.Sources"/>,
     /// <see cref="Record.Promises"/>) beside how each attribute was settled: an attribute counts as answered when its
     /// record names the layer the answer came from, or was accepted or corrected, and as turned down when the answer was
-    /// in view and nothing was settled.</summary>
-    public static IReadOnlyDictionary<string, AttributeUsage> Count(SettledRecords records) =>
-        JsonSerializer.Deserialize(CountJson(records), CoreJson.Default.IReadOnlyDictionaryStringAttributeUsage)!;
+    /// in view and nothing was settled. A check was right when the answer kept from view was settled or, where the answer
+    /// was a coarse level's class, a value of that class — <paramref name="schema"/>, the one the records were settled
+    /// on, says which class a value is of. An attribute it does not have is counted as one with no coarse level.</summary>
+    public static IReadOnlyDictionary<string, AttributeUsage> Count(Schema schema, SettledRecords records) =>
+        JsonSerializer.Deserialize(CountJson(schema, records), CoreJson.Default.IReadOnlyDictionaryStringAttributeUsage)!;
 
     /// <summary><see cref="Count"/> as JSON in the core's form.</summary>
-    internal static unsafe string CountJson(SettledRecords records)
+    internal static unsafe string CountJson(Schema schema, SettledRecords records)
     {
+        ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(records);
         Native.EnsureCompatible();
         nuint length;
-        return Native.Result(Native.Usage(records.Handle, &length));
+        return Native.Result(Native.Usage(schema.Handle, records.Handle, &length));
     }
 }

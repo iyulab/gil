@@ -58,7 +58,7 @@ if team["answered"]:  # trusted: show it, with what its layer promised
 else:  # nothing trusted: the person decides, with nothing in view
     record.settle(decider, "team", "Enter", 1_001, value="network")
 
-counts = gil.usage(gil.records([*lines, record.snapshot()]))["team"]
+counts = gil.usage(schema, gil.records([*lines, record.snapshot()]))["team"]
 print(counts["answered"], "answered of", counts["decisions"])
 ```
 
@@ -549,7 +549,7 @@ process: a keeper made at start-up replays the saved records once.
 An answer does not carry its promise; the promise is its layer's, which `gil.promise_of` reads from the tuning by the
 answer's `source` (`keeper.tuning` for a keeper's). A coarse class offered instead reads its promise with
 `gil.coarse_promise_of` by the coarse candidate's `source` — the value's layer promised nothing for it.
-Keep what was in view on the record you save — the value suggested, its layer and its promise. `gil.usage(records)`
+Keep what was in view on the record you save — the value suggested, its layer and its promise. `gil.usage(schema, records)`
 counts, without content, how the answers shown were settled and the precision they realized — `right_weight /
 judged_weight`, to read against `promise_sum / promised` — and a reopened record carries them back until the attribute
 is settled again:
@@ -573,7 +573,7 @@ if shown is not None:
         record["promises"] = {"team": promise}
 lines.append(record)
 
-counts = gil.usage(gil.records(lines))["team"]
+counts = gil.usage(schema, gil.records(lines))["team"]
 print(counts["right_weight"] / counts["judged_weight"], "against", counts["promise_sum"] / counts["promised"])
 ```
 

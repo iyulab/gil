@@ -132,7 +132,7 @@ public sealed class ShapeTests
         carried.PromisesCarried.Should().Equal("team");
         using (var records = SettledRecords.From([carried]))
         {
-            var counts = Usage.Count(records)["team"];
+            var counts = Usage.Count(schema, records)["team"];
             (counts.Promised, counts.CarriedPromised, counts.CarriedJudgedWeight).Should().Be((1, 1, 1.0));
         }
 
@@ -191,7 +191,7 @@ public sealed class ShapeTests
         back.SettledBy.Should().Equal(saved.SettledBy);
         back.PromiseShown.Should().Equal(saved.PromiseShown);
         using var ledger = SettledRecords.From([back]);
-        Usage.Count(ledger)["team"].Accepted.Should().Be(1);
+        Usage.Count(schema, ledger)["team"].Accepted.Should().Be(1);
     }
 
     [Fact]
@@ -235,8 +235,9 @@ public sealed class ShapeTests
         };
         var left = new Record("t-3", DateTimeOffset.UnixEpoch) { Suggested = inView, Sources = layer, Promises = promise };
 
+        using var schema = Ticket();
         using var ledger = SettledRecords.From([rejected, left]);
-        var team = Usage.Count(ledger)["team"];
+        var team = Usage.Count(schema, ledger)["team"];
         (team.Decisions, team.Answered, team.Rejected).Should().Be((2, 2, 2));
     }
 

@@ -96,7 +96,7 @@ public static class FormsWalkthrough
             Sources = team.Answered ? new Dictionary<string, Source> { ["team"] = team.Source } : null,
         };
         using var ledger = SettledRecords.From([counted]);
-        var usage = Usage.Count(ledger);
+        var usage = Usage.Count(schema, ledger);
 
         return saved.Count + judged.Count + onScreen.Count + (whileTyping is null ? 0 : 1) + (applied is null ? 0 : 1)
             + (coarse.Thresholds.Memory.Chosen is null ? 0 : 1) + usage.Count;

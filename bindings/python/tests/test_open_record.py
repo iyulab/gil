@@ -294,6 +294,7 @@ def test_a_replay_or_a_decider_kept_on_one_thread_gives_the_same() -> None:
 def test_usage_counts_each_settlement_by_its_meaning() -> None:
     kept = {"sources": {"team": "KeyMemory"}, "promises": {"team": 0.9}}
     counts = gil.usage(
+        SCHEMA,
         gil.records(
             [
                 {"id": "u1", "settled_at": 1, "values": {"team": "network"},
@@ -326,6 +327,7 @@ def test_usage_counts_each_settlement_by_its_meaning() -> None:
 def test_usage_tells_first_checks_from_audits_and_counts_promise_display() -> None:
     kept = {"sources": {"team": "KeyMemory"}, "promises": {"team": 0.9}, "suggested": {"team": "network"}}
     counts = gil.usage(
+        SCHEMA,
         gil.records(
             [
                 # first settled hidden, right; audited later by another settler
@@ -350,6 +352,7 @@ def test_usage_tells_first_checks_from_audits_and_counts_promise_display() -> No
 
 def test_usage_counts_a_first_check_that_kept_the_answer_without_its_layer_as_answered() -> None:
     counts = gil.usage(
+        SCHEMA,
         gil.records(
             [
                 {"id": "k1", "settled_at": 1, "values": {"team": "network"}, "settlements": {"team": "Check"},
@@ -378,7 +381,7 @@ def test_a_reopened_record_keeps_what_was_in_view_for_usage() -> None:
     )
     again = gil.OpenRecord.reopen(SCHEMA, saved).snapshot()
     assert (again["suggested"], again["sources"]) == (saved["suggested"], saved["sources"])
-    assert gil.usage(gil.records([again]))["team"]["accepted"] == 1
+    assert gil.usage(SCHEMA, gil.records([again]))["team"]["accepted"] == 1
 
     record.settle(decider, "team", "CorrectOther", 10 * MINUTE, value="it", suggested="facilities")
     other = record.snapshot()
@@ -396,7 +399,7 @@ def test_a_promise_carried_from_another_store_is_kept_apart_and_counted_apart() 
     saved = record.snapshot()
     assert saved["promises_carried"] == ["team"]
     assert gil.OpenRecord.reopen(SCHEMA, saved).snapshot()["promises_carried"] == ["team"]
-    counts = gil.usage(gil.records([saved]))["team"]
+    counts = gil.usage(SCHEMA, gil.records([saved]))["team"]
     assert (counts["promised"], counts["carried_promised"], counts["carried_judged_weight"]) == (1, 1, 1.0)
 
     # Settled again without the mark, the earlier one is gone; the mark needs a promise.
@@ -439,5 +442,17 @@ def test_answers_and_counts_carry_exactly_the_typed_keys() -> None:
     (team,) = record.observe(decider, "component", "vpn")
     assert set(team) == set(gil.Answer.__annotations__)
     assert set(team["candidates"][0]) == set(gil.Candidate.__annotations__)
-    counts = gil.usage(gil.records([record.snapshot() | {"suggested": {"team": "x"}, "sources": {"team": "KeyMemory"}}]))
+    counts = gil.usage(SCHEMA, gil.records([record.snapshot() | {"suggested": {"team": "x"}, "sources": {"team": "KeyMemory"}}]))
     assert set(counts["team"]) == set(gil.AttributeUsage.__annotations__)
+
+
+def test_a_check_of_a_class_is_right_when_the_value_settled_is_of_the_class() -> None:
+    held = gil.records(
+        [
+            {"id": "k1", "settled_at": 1, "values": {"code": "8471"}, "settlements": {"code": "Check"},
+             "probabilities": {"code": 0.1}, "suggested": {"code": "84"}},
+        ]
+    )
+    for coarse, right in [({"coarse": {"prefix": 2}}, 1), ({}, 0)]:
+        schema = gil.Schema.from_dict({"name": "item", "attributes": [{"name": "code", "role": "decided", **coarse}]})
+        assert gil.usage(schema, held)["code"]["first_checks_right"] == right

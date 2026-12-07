@@ -282,5 +282,5 @@ def tuning_stale_carried_json(tuning_json: str, schema_json: str) -> str | None:
     """Why a tuning carried from elsewhere no longer stands for the schema — another score scale or a changed setting the
     choice rests on — as JSON; `None` while it does."""
 
-def usage_json(records: Records) -> str:
-    """The usage counts of the decisions the records settled, by attribute, as JSON."""
+def usage_json(schema_json: str, records: Records) -> str:
+    """The usage counts of the decisions the records settled on the schema, by attribute, as JSON."""
