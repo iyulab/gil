@@ -19,6 +19,8 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 - The Python README says how far a replay's answers came toward `minimum_answered` (the `reach` key of a layer's
   result), and its selection example prints it.
+- The text on the realized-precision watch says that three of the thirteen public streams with no revision say little
+  about false alarms: one gave it no answers and two fewer than 1,000.
 
 ## 0.15.0
 

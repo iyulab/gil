@@ -19,6 +19,8 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 - The first usage example and the text under it no longer list `Fill` among the ways a person's decision is settled:
   it is for a value the application settled with no person, and memory learns nothing from it.
+- The text on the realized-precision watch says that three of the thirteen public streams with no revision say little
+  about false alarms: one gave it no answers and two fewer than 1,000.
 
 ## 0.33.0
 

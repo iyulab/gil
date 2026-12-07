@@ -243,7 +243,7 @@ before any other reason — `{"realized": {"attribute": ..., "right": ..., "judg
 than the target less 0.15. It needs the settlement kinds; records settled with none, or filled by the host, leave it
 silent. Choosing again does not mend a revision: start a keeper on the new edition's records. On public food inspections and public workplace
 injury reports, a window of 100 at a target of 0.9 fell under 0.75 within 54 and 163 records of the revision, with no
-new edition started; on thirteen public streams with no revision it never did. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before starting anew.
+new edition started; on thirteen public streams with no revision it never did, though three of them say little: one gave it no answers and two fewer than 1,000. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before starting anew.
 
 The alarm is advice, not a demotion. It names the attribute but not the cause — a changed meaning and a run of mistyped
 entries raise it alike — and it takes no trust away: an answer already trusted keeps its promise, and keeps being offered
