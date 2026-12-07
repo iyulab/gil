@@ -47,15 +47,3 @@ fn tally(nearest: &[Match], votes: usize) -> Vec<(&Match, f64)> {
     tally.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     tally
 }
-
-/// Experimental. Every value the nearest `votes` records vote for, in the order [`decide`] ranks them — the winner
-/// first — each with the nearest record that voted for it and its share of the vote: its weight over all the weight cast
-/// (0 when none was). A share is a vote's weight, not a margin and not a promise. Empty when there are no records.
-pub fn ranking(nearest: &[Match], votes: usize) -> Vec<(&Match, f64)> {
-    let tally = tally(nearest, votes);
-    let total = tally.iter().fold(0.0, |sum, t| sum + t.1);
-    tally
-        .into_iter()
-        .map(|(m, weight)| (m, if total > 0.0 { weight / total } else { 0.0 }))
-        .collect()
-}

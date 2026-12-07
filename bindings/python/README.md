@@ -255,11 +255,6 @@ trusted, or start anew on the new edition.
 Answers never offer a value no record settled yet, so where new values keep coming the answers stay right and fewer
 records are answered.
 
-A decided attribute with a single value may set `"similar_candidates": 3` (experimental; 0, the default, is off): the values
-that drew less of the similar record layer's vote follow the value it chose in the answer's `candidates`, never trusted,
-each scored by its share of the vote — a vote's weight, not a margin and not a promise. The first candidate, its score and its
-trust are as without it; they come besides the answer's usual candidates, not among them.
-
 ```python
 bulk = gil.records({**line, "batch": "import-2026-01"} for line in lines)  # `lines` from the table above, here one import
 thresholds, _ = gil.select_layers(schema, "team", bulk, target_precision=0.8)

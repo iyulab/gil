@@ -529,19 +529,13 @@ impl Decider {
             .chain(frequent.iter().copied().take(1))
             .chain(similar.iter().filter(|c| !c.trusted))
             .chain(frequent.iter().copied().skip(1));
-        // The values that drew less of the vote (experimental) come besides the answer's usual candidates, not among them:
-        // the cap counts the others, so a value another layer offered cannot take a runner-up's place.
-        let runners_up = similar.get(1..).unwrap_or_default();
-        let mut usual = 0;
         for candidate in ordered {
-            let runner_up = runners_up.iter().any(|r| std::ptr::eq(r, candidate));
-            if !runner_up && usual == self.candidate_count {
-                continue;
+            if candidates.len() == self.candidate_count {
+                break;
             }
 
             if !candidates.iter().any(|c| c.value == candidate.value) {
                 candidates.push(candidate.clone());
-                usual += usize::from(!runner_up);
             }
         }
 
@@ -682,23 +676,6 @@ impl Decider {
             }),
             trusted: hit,
         };
-        // Experimental: the values that drew less of the vote, after the winner, never trusted.
-        let rest = (attribute.similar_candidates > 1).then(|| {
-            similar_vote::ranking(&admitted, attribute.similar_votes)
-                .into_iter()
-                .skip(1)
-                .take(attribute.similar_candidates - 1)
-                .map(|(nearest, share)| Candidate {
-                    value: nearest.answer.clone(),
-                    score: share,
-                    source: Source::SimilarRecord,
-                    evidence: Some(Evidence::Record {
-                        id: nearest.source.clone(),
-                        similarity: nearest.similarity,
-                    }),
-                    trusted: false,
-                })
-        });
         let look = SimilarLook {
             score,
             value: winner.answer.clone(),
@@ -707,10 +684,7 @@ impl Decider {
             nearest: winner.similarity,
             voted,
         };
-        let candidates = std::iter::once(candidate)
-            .chain(rest.into_iter().flatten())
-            .collect();
-        (candidates, admitted, Some(look))
+        (vec![candidate], admitted, Some(look))
     }
 }
 

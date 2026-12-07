@@ -7,6 +7,14 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ## Unreleased
 
+### Breaking
+
+- **The experimental similar candidates (`GIL0015`) are removed.** `AttributeDefinition.SimilarCandidates` is gone, and a
+  schema JSON that sets `similar_candidates` is refused as an unknown field. It had no user in the versions that carried
+  it. The value the similar record layer votes for, its score and its trust are unchanged; a schema that never set it and
+  every stored tuning read as before. **To migrate**: remove the setting, also from any stored schema that holds it; the
+  answer's candidates then end with the usual ones.
+
 ### Documentation
 
 - The first usage example and the text under it no longer list `Fill` among the ways a person's decision is settled:

@@ -6,6 +6,15 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 ## Unreleased
 
+### Breaking
+
+- **The experimental similar candidates are removed.** `schema::Attribute::similar_candidates` and
+  `similar_vote::ranking` are gone, and a schema JSON that sets `similar_candidates` (Rust with `serde`, Python, the C ABI)
+  is refused as an unknown field. It had no user in the versions that carried it. The value the similar record layer votes
+  for, its score and its trust are unchanged; a schema that never set it and every stored tuning read as before. **To
+  migrate**: remove the setting, also from any stored schema that holds it; the answer's candidates then end with the
+  usual ones.
+
 ### Documentation
 
 - The Python README says how far a replay's answers came toward `minimum_answered` (the `reach` key of a layer's

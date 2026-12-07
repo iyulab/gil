@@ -101,7 +101,6 @@ type may change shape or be removed in any release without a migration note.
 | `GIL0005` | Asking advice in the decision core: `AskPlanner`, `AskAdvice` |
 | `GIL0010` | Watching the realized precision in the decision core: a `Keeper` that says, as a stale reason, when the answers stopped keeping the promise (`SelectionOptions.WatchRealized`, `Stale.Realized`) |
 | `GIL0014` | A threshold for a judge outside Gil, chosen from its scores and what people settled (`Replay.SelectScoreThreshold`, `Replay.ScoredDecisions`, `ScoredDecision`, `Record.Scores`) |
-| `GIL0015` | Similar candidates in the decision core: the similar record layer offering, after the value it voted for, the values that drew less of the vote (`AttributeDefinition.SimilarCandidates`) |
 | `GIL0016` | Uncounted batches in the decision core: a selection or a `Keeper` that takes the records of named batches into memory without counting them (`SelectionOptions.UncountedBatches`) |
 
 Suppress the ids of what you use, in the project file or around the code:
@@ -743,22 +742,6 @@ such as a subcategory within its category; while the other attribute is empty, n
 collection of patents, each classified into one or more of 37 technology classes, with one class of a record chosen,
 using the chosen class as evidence put a remaining class first slightly more often (0.46 against 0.44) and trusted about
 one and a half times as many of the remaining classes at the same precision (0.79 against a target of 0.8).
-
-**Runners-up from the similar records** (experimental, `GIL0015`). When the similar record layer does not answer, the
-settled value is often the one that drew the second or third most of the vote. Set `AttributeDefinition.SimilarCandidates`
-on a decided attribute that takes one value, and the values that drew less of the vote follow the one the layer voted for
-in the answer's candidates, in the order the vote ranks them, never trusted. Each is scored by its share of the vote —
-the similarity of the voting records that hold it over the similarity of all of them — which is a vote's weight, not a
-margin and not a promise: no precision is kept for it. The value the layer voted for keeps its score (its margin) and its
-trust, so a list mixes the two scales; read the first by `Trusted` and the rest as an ordering. The runners-up come
-besides the answer's usual candidates, not among them: the usual cap counts the others, so a value another layer offered
-cannot take a runner-up's place (a value two layers offer appears once, where the first of them put it). The thresholds a
-keeper chooses do not depend on the setting. Off, the default, the answer and the schema's JSON are as they were, to the bit. On two public sets of short customer
-requests classified by intent (one English, one Korean), read from the answers of a decider with the setting on, when
-no layer answered, the settled value was the one the layer voted for in 64% and 60% of the cases, among its top two in 82%
-and 77%, and among its top three in 86% and 83% (a value another layer had already offered counted where the vote ranks it).
-That is one kind of data, short texts with a single label, and a model that embeds the text may place the settled value
-higher still on English; it says nothing about how much a person's work shrinks.
 
 **A judge outside Gil** (experimental, `GIL0014`). Any judge that gives a score — a model, a rule — can have a threshold
 chosen the way a memory layer's is, from nothing but its scores and what people settled. Pass

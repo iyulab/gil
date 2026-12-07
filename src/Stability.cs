@@ -44,12 +44,6 @@ internal static class Stability
     public const string ScoreThreshold = "GIL0014";
 
     /// <summary>
-    /// Similar candidates in the decision core (package <c>Gil</c>): the similar record layer offering, after the value
-    /// it voted for, the values that drew less of the vote as candidates that are not trusted.
-    /// </summary>
-    public const string SimilarCandidates = "GIL0015";
-
-    /// <summary>
     /// Uncounted batches in the decision core (package <c>Gil</c>): a selection or a keeper that takes the records of named
     /// batches into memory without counting them — history loaded in bulk from another system.
     /// </summary>
