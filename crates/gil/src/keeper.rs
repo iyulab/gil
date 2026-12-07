@@ -457,7 +457,7 @@ impl Keeper {
     fn realized(&self, attribute: &str) -> Option<Stale> {
         let mut right = 0;
         let mut judged = 0;
-        for record in self.records.iter().rev() {
+        for record in self.order.iter().rev().map(|&i| &self.records[i]) {
             if !self.counts(record) {
                 continue;
             }
@@ -1198,6 +1198,20 @@ mod tests {
         }
         keeper.settle(&mut decider, &silent);
         assert!(!matches!(keeper.stale(), Some(Stale::Realized { .. })));
+    }
+
+    #[test]
+    fn the_watch_reads_the_answers_settled_last_whatever_order_they_came_in() {
+        // A hundred corrected answers, then a hundred accepted ones: the last hundred kept the promise.
+        let early = judged(0, &[false; REALIZED_WINDOW]);
+        let late = judged(REALIZED_WINDOW, &[true; REALIZED_WINDOW]);
+        for (first, second) in [(&early, &late), (&late, &early)] {
+            let mut keeper = Keeper::new(schema(), watching());
+            let mut decider = decider();
+            keeper.settle(&mut decider, first);
+            keeper.settle(&mut decider, second);
+            assert!(!matches!(keeper.stale(), Some(Stale::Realized { .. })));
+        }
     }
 
     /// `records` of the batch `batch`.

@@ -15,6 +15,13 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
   migrate**: remove the setting, also from any stored schema that holds it; the answer's candidates then end with the
   usual ones.
 
+### Fixed
+
+- **The realized-precision watch reads the answers settled last, not the ones handed over last.** A `Keeper` takes records
+  in any order, but `Keep::watch_realized` judged the last 100 answers in the order they came in, so a host that loads its
+  records in another order than they were settled in could have an older hundred judged. They are now taken by
+  `settled_at`, as the replays take them. A host whose records come in as they are settled sees no change.
+
 ### Documentation
 
 - The Python README says how far a replay's answers came toward `minimum_answered` (the `reach` key of a layer's

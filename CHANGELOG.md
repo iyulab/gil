@@ -15,6 +15,13 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
   every stored tuning read as before. **To migrate**: remove the setting, also from any stored schema that holds it; the
   answer's candidates then end with the usual ones.
 
+### Fixed
+
+- **The realized-precision watch reads the answers settled last, not the ones handed over last.** A `Keeper` takes records
+  in any order, but `SelectionOptions.WatchRealized` judged the last 100 answers in the order they came in, so a host that loads its
+  records in another order than they were settled in could have an older hundred judged. They are now taken by
+  `SettledAt`, as the replays take them. A host whose records come in as they are settled sees no change.
+
 ### Documentation
 
 - The first usage example and the text under it no longer list `Fill` among the ways a person's decision is settled:
