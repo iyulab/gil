@@ -21,6 +21,7 @@ use gil::key_memory::{KeyMemory, Lookup};
 use gil::lexical_memory::{LexicalMemory, Match};
 use gil::replay::{Choice, LayerOptions, select_coarse, select_layers};
 use gil::schema::{Attribute, AttributeRole, CoarseLevel, Record, Schema};
+use gil::similar_vote;
 
 const MINUTE: i64 = 60 * 10_000_000;
 
@@ -181,6 +182,23 @@ fn one_vote_lets_the_nearest_record_decide_on_its_similarity() {
     assert_eq!(record_of(similar), ("d1", nearest[0].similarity));
     assert_eq!(similar.score, nearest[0].similarity);
     assert!(similar.trusted);
+}
+
+#[test]
+fn values_of_equal_weight_go_to_the_nearer_voter_and_a_vote_of_no_weight_scores_nothing() {
+    let m = |source: &str, similarity: f64, answer: &str| Match {
+        source: source.into(),
+        similarity,
+        answer: answer.into(),
+    };
+    let level = [m("a", 0.6, "x"), m("b", 0.3, "y"), m("c", 0.3, "y")];
+    let (winner, score) = similar_vote::decide(&level, 10).unwrap();
+    assert_eq!((winner.answer.as_str(), score), ("x", 0.0));
+
+    // Nobody similar: the score is 0, not a division by nothing.
+    let none = [m("a", -0.5, "x"), m("b", -0.2, "y")];
+    assert_eq!(similar_vote::decide(&none, 10).unwrap().1, 0.0);
+    assert!(similar_vote::decide(&[], 10).is_none());
 }
 
 #[test]
