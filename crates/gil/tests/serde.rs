@@ -504,7 +504,7 @@ fn an_answer_reads_back_with_its_evidence() {
     assert_eq!(read, answer);
     assert_eq!(
         written["candidates"][0]["evidence"],
-        json!({ "key": { "attribute": "component", "value": "vpn" } })
+        json!({ "key": { "attribute": "component", "value": "vpn", "record": "t1" } })
     );
     assert_eq!(
         written["candidates"][1]["evidence"],
