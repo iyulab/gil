@@ -652,6 +652,9 @@ pub fn select_typed_key_thresholds_with(
 
 fn weight(record: &Record, attribute: &str, counted: Counted) -> f64 {
     let kind = record.settlements.get(attribute).copied();
+    if kind == Some(SettlementKind::Picked) {
+        return 0.0; // picked by a rule, not drawn: never counted, whatever `counting` says
+    }
     if let Some(counting) = counted.kinds
         && !kind.is_some_and(|k| counting.contains(&k))
     {

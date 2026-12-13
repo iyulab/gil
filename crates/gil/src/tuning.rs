@@ -431,6 +431,7 @@ pub fn choice_fingerprint(choice: &Choice, rule: ThresholdRule) -> u64 {
                     Kind::Check => "check",
                     Kind::AcceptOther => "accept_other",
                     Kind::CorrectOther => "correct_other",
+                    Kind::Picked => "picked",
                 })
                 .collect::<Vec<_>>();
             names.sort_unstable();

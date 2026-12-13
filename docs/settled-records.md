@@ -85,6 +85,7 @@ Lines may come in any order: a replay orders them by `settled_at`, then by `id`.
   | `Check` | A value settled again by someone who did not see the answer, drawn at random with the probability in `probabilities` — choosing thresholds counts it as one ÷ that probability decisions |
   | `AcceptOther` | A person kept a value suggested by something other than Gil — the application's own model, a rule, a default |
   | `CorrectOther` | A person settled another value than one suggested by something other than Gil |
+  | `Picked` | A value settled by someone who did not see the answer, on a decision the application picked by a rule — because it looked doubtful, say — rather than drew at random. Memory learns it; choosing thresholds and the realized precision never count it, whatever `counting` says, and usage reports it apart |
 
   An attribute with no kind is a settlement whose kind is not known: it counts while thresholds are chosen over every
   settlement, and drops out once the choice names the kinds it counts (`counting`). Before Gil is in use there is no

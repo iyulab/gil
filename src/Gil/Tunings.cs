@@ -324,6 +324,21 @@ public sealed record AttributeUsage(
     /// <summary>The share right among the first checks; null when there are none.</summary>
     [JsonIgnore]
     public double? FirstChecksRealized => FirstChecks > 0 ? (double)FirstChecksRight / FirstChecks : null;
+
+    /// <summary>Settlements of decisions the host picked by a rule and had settled by someone who did not see the answer
+    /// (<see cref="SettlementKind.Picked"/>). The first of a decision counts among <see cref="Decisions"/>, not answered;
+    /// none counts in the precision.</summary>
+    [JsonPropertyName("picked")]
+    public int Picked { get; init; }
+
+    /// <summary>Of <see cref="Picked"/>, those whose record keeps the answer, judged against it — how the picked
+    /// decisions fared, apart from the precision.</summary>
+    [JsonPropertyName("picked_judged")]
+    public int PickedJudged { get; init; }
+
+    /// <summary>Of <see cref="PickedJudged"/>, those that agreed with the answer.</summary>
+    [JsonPropertyName("picked_right")]
+    public int PickedRight { get; init; }
 }
 
 /// <summary>How the answers shown under one promise-display draw were settled, with the promise displayed and without

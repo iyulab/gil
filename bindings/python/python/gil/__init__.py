@@ -876,8 +876,9 @@ class OpenRecord:
     (``yyyy-MM-ddTHH:mm:ss[.fffffff](Z|±HH:MM)``) or a ``datetime`` with a time zone.
 
     ``settle`` takes the settlement kind by name — ``Accept``, ``Correct``, ``Enter``, ``Fill``, ``Restore``, ``Set``,
-    ``Check`` (with ``probability``), ``Reject``, ``Revert``, and ``AcceptOther`` / ``CorrectOther`` for a value kept or
-    changed over a suggestion that was not the decider's — with the ``value`` (or, for an attribute that takes several,
+    ``Check`` (with ``probability``), ``Reject``, ``Revert``, ``AcceptOther`` / ``CorrectOther`` for a value kept or
+    changed over a suggestion that was not the decider's, and ``Picked`` for a decision picked by a rule rather than
+    drawn and settled without the answer in view (learned, never counted) — with the ``value`` (or, for an attribute that takes several,
     ``values``) it settles. A call the core refuses (an attribute that is not open, a value where a set belongs) raises
     ``ValueError``.
     """
@@ -1268,7 +1269,9 @@ class AttributeUsage(TypedDict):
     that were a decision's first settlement — the answer kept from view, unweighted; ``audits`` the checks after it (the
     same id settled again, later); ``first_checks_without_answer`` the first checks with no answer kept, which should
     stay 0; ``promise_display`` the answers accepted or corrected by their promise-display draw, one entry per draw
-    probability."""
+    probability; ``picked`` the settlements of decisions picked by a rule rather than drawn (``Picked`` — a decision,
+    not answered, out of the precision), ``picked_judged`` those whose record keeps the answer and ``picked_right`` those
+    of them that agreed with it."""
 
     decisions: int
     answered: int
@@ -1295,6 +1298,9 @@ class AttributeUsage(TypedDict):
     first_checks_without_answer: int
     audits: int
     promise_display: list[PromiseDisplay]
+    picked: int
+    picked_judged: int
+    picked_right: int
 
 
 def stale_realized(

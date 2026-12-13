@@ -86,6 +86,18 @@ pub struct AttributeUsage {
     /// The answers accepted or corrected with their promise drawn at random to be displayed or not, one entry per draw
     /// probability, lowest first.
     pub promise_display: Vec<PromiseDisplay>,
+    /// Settlements of decisions the host picked by a rule and had settled by someone who did not see the answer
+    /// ([`SettlementKind::Picked`]). The first of a decision counts among `decisions`, not answered; none counts in the
+    /// precision.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub picked: usize,
+    /// Of them, those whose record keeps the answer, judged against it — how the picked decisions fared, apart from
+    /// the precision, which they would lean toward the reason they were picked for.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub picked_judged: usize,
+    /// Of the judged, those that agreed with the answer.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub picked_right: usize,
 }
 
 /// How the answers shown under one promise-display draw were settled, with the promise displayed and without it.
@@ -202,6 +214,17 @@ pub fn usage<'a>(
             let kind = record.settlements.get(attribute).copied();
             let u = out.entry(attribute.clone()).or_default();
             let level = schema.find(attribute).and_then(|a| a.coarse.as_ref());
+            if kind == Some(SettlementKind::Picked) {
+                u.picked += 1;
+                if let Some(right) = record.agrees(attribute, level) {
+                    u.picked_judged += 1;
+                    u.picked_right += usize::from(right);
+                }
+                if first[&(record.id.as_str(), attribute.as_str())].1 == at {
+                    u.decisions += 1; // settled, but not by an answer let stand
+                }
+                continue;
+            }
             if kind == Some(SettlementKind::Check) {
                 if first[&(record.id.as_str(), attribute.as_str())].1 != at {
                     // The same decision settled again: an audit of the settler, not another decision. It judges the

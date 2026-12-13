@@ -677,9 +677,11 @@ impl Schema {
     }
 }
 
-/// What happened to a decided attribute when it was settled — the names every binding uses.
+/// What happened to a decided attribute when it was settled — the names every binding uses. More kinds may come in a
+/// minor release: a match on it needs an arm for the others.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
 pub enum SettlementKind {
     /// The suggested value was taken as it was.
     Accept,
@@ -710,6 +712,11 @@ pub enum SettlementKind {
     /// A person settled another value than one suggested by something other than this decider, shown in place of an
     /// answer — as [`SettlementKind::AcceptOther`], with the suggestion changed.
     CorrectOther,
+    /// A value settled by someone who did not see the answer, on a decision the host picked by a rule — because it looked
+    /// doubtful, say — rather than drew at random. Memory learns it; choosing thresholds never counts it, whatever
+    /// `counting` says, and neither does the realized precision: picked for a reason, such decisions would lean the
+    /// promise toward that reason. Usage reports them apart, judged against the answer the record keeps.
+    Picked,
 }
 
 impl SettlementKind {
@@ -727,6 +734,7 @@ impl SettlementKind {
             "Check" => Self::Check,
             "AcceptOther" => Self::AcceptOther,
             "CorrectOther" => Self::CorrectOther,
+            "Picked" => Self::Picked,
             _ => return None,
         })
     }
@@ -932,6 +940,12 @@ impl Settlement {
         Self::one(SettlementKind::Fill, value)
     }
 
+    /// A value settled by someone who did not see the answer, on a decision picked by a rule rather than drawn
+    /// ([`SettlementKind::Picked`]): learned, never counted.
+    pub fn picked(value: &str) -> Self {
+        Self::one(SettlementKind::Picked, value)
+    }
+
     /// A saved value put back when a record is reopened; it keeps the record's time.
     pub fn restore(value: &str) -> Self {
         Self::one(SettlementKind::Restore, value)
@@ -994,6 +1008,7 @@ impl Settlement {
             SettlementKind::Fill => Self::fill(one()?),
             SettlementKind::AcceptOther => Self::accept_other(one()?),
             SettlementKind::CorrectOther => Self::correct_other(one()?),
+            SettlementKind::Picked => Self::picked(one()?),
             SettlementKind::Restore if values.is_some() => {
                 Self::restore_set(many()?.iter().copied())
             }

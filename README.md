@@ -456,7 +456,10 @@ value: `SettlementKind.Check`, with the probability. Memory learns the checked v
 choosing thresholds counts each check as one ÷ its probability decisions, the filled decisions it was drawn from, so
 checking some keys more often does not tilt the promise toward them. Name `SettlementKind.Check` in `Counting` beside
 the kinds a person settles. A decision picked because it looked doubtful has no such probability and is not a check:
-counted as one, it would lean the promise toward the doubtful ones. Few checks weigh much but say little, so the fewest
+counted as one, it would lean the promise toward the doubtful ones. Settle it as `SettlementKind.Picked`: memory learns
+the value, and neither choosing thresholds nor the realized precision counts it, whatever `Counting` says, while
+`Usage.Count` reports the picked decisions apart (`Picked`, and against the answer the record keeps, `PickedJudged` and
+`PickedRight`). Few checks weigh much but say little, so the fewest
 answers a threshold must rest on is held to their effective number (`ThresholdChoice.EffectiveAnswered`).
 
 ```csharp

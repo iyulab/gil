@@ -4,6 +4,22 @@ The Rust crate (crates.io) and the Python package (PyPI), both published as `iyu
 Versions follow `0.x`: a minor release may change the public API, and each such change is listed under **Breaking**
 with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the repository's root `CHANGELOG.md`.
 
+## Unreleased
+
+### Breaking
+
+- **`schema::SettlementKind` is `#[non_exhaustive]` and has a new kind, `Picked`.** A `match` on it outside the crate
+  needs a wildcard arm. **To migrate**: add `_ => …` where you match every kind.
+
+### Added
+
+- **`SettlementKind::Picked` (`Settlement::picked`): a decision picked by a rule, settled without the answer in view.**
+  A decision sent to a person because it looked doubtful is not a check — it has no draw probability — and settled as
+  `Enter` it leaned the promise toward the doubtful ones. `Picked` is learned by memory and never counted by choosing
+  thresholds or by the realized precision, whatever `counting` says. `usage::usage` reports such settlements apart:
+  `AttributeUsage::picked`, and, against the answer the record keeps, `picked_judged` and `picked_right` (Python: the
+  same keys; `OpenRecord.settle` takes `"Picked"`).
+
 ## 0.16.0
 
 ### Breaking

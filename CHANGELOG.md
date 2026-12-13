@@ -5,6 +5,17 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 [crates/gil/CHANGELOG.md](crates/gil/CHANGELOG.md), and the review statistics (`iyulab-gil-review` and its .NET binding
 `Gil.Review`) theirs in [crates/gil-review/CHANGELOG.md](crates/gil-review/CHANGELOG.md).
 
+## Unreleased
+
+### Added
+
+- **`SettlementKind.Picked`: a decision picked by a rule, settled without the answer in view.** A decision sent to a
+  person because it looked doubtful is not a check — it has no draw probability — and settled as `Enter` it leaned the
+  promise toward the doubtful ones. `Picked` is learned by memory and never counted by choosing thresholds or by the
+  realized precision, whatever `Counting` says. `Usage.Count` reports such settlements apart: `AttributeUsage.Picked`,
+  and, against the answer the record keeps, `PickedJudged` and `PickedRight`. The native library takes the kind by name;
+  its interface version is unchanged.
+
 ## 0.34.0
 
 ### Breaking

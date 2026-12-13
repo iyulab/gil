@@ -138,6 +138,18 @@ public sealed class ShapeTests
 
         ticket.Settle(decider, "team", SettlementKind.Accept, DateTimeOffset.UnixEpoch, value: "network", shown: team, promise: 0.8);
         ticket.Snapshot().PromisesCarried.Should().BeNull();
+
+        // A decision picked by a rule and settled without the answer in view keeps the answer, and is counted apart: a
+        // decision, not answered, out of the precision.
+        ticket.Settle(decider, "team", SettlementKind.Picked, DateTimeOffset.UnixEpoch, value: "facilities", shown: team);
+        var picked = ticket.Snapshot();
+        picked.Settlements.Should().Equal(new Dictionary<string, SettlementKind> { ["team"] = SettlementKind.Picked });
+        using (var records = SettledRecords.From([picked]))
+        {
+            var counts = Usage.Count(schema, records)["team"];
+            (counts.Decisions, counts.Answered, counts.Picked, counts.PickedJudged, counts.PickedRight).Should().Be((1, 0, 1, 1, 0));
+            counts.Realized.Should().BeNull();
+        }
     }
 
     [Fact]

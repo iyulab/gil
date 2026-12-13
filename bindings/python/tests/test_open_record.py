@@ -367,6 +367,19 @@ def test_usage_counts_a_first_check_that_kept_the_answer_without_its_layer_as_an
     assert (team["first_checks"], team["first_checks_right"], team["first_checks_without_answer"]) == (1, 1, 1)
 
 
+def test_a_picked_decision_is_learned_and_counted_apart() -> None:
+    decider = gil.Decider(SCHEMA, settled())
+    record = gil.OpenRecord(SCHEMA, "t8", 8 * MINUTE)
+    (team,) = record.observe(decider, "component", "vpn")
+    record.settle(decider, "team", "Picked", 8 * MINUTE, value="facilities", shown=team)
+    saved = record.snapshot()
+    assert saved["settlements"] == {"team": "Picked"}
+    counts = gil.usage(SCHEMA, gil.records([saved]))["team"]
+    assert (counts["decisions"], counts["answered"]) == (1, 0)
+    assert (counts["picked"], counts["picked_judged"], counts["picked_right"]) == (1, 1, 0)
+    assert counts["judged_weight"] == 0
+
+
 def test_a_reopened_record_keeps_what_was_in_view_for_usage() -> None:
     decider = gil.Decider(SCHEMA, settled())
     record = gil.OpenRecord(SCHEMA, "t9", 9 * MINUTE)

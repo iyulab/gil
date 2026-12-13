@@ -56,6 +56,12 @@ public enum SettlementKind
 
     /// <summary>A value a person settled in place of one suggested by something other than this decider.</summary>
     CorrectOther,
+
+    /// <summary>A value settled by someone who did not see the answer, on a decision the host picked by a rule — because
+    /// it looked doubtful, say — rather than drew at random. Memory learns it; choosing thresholds and the realized
+    /// precision never count it, whatever <see cref="SelectionOptions.Counting"/> says. <see cref="AttributeUsage.Picked"/>
+    /// reports such decisions apart.</summary>
+    Picked,
 }
 
 /// <summary>A value offered for an attribute: its score on its layer's scale, the layer, whether the layer trusts it, and

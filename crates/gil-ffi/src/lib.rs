@@ -739,7 +739,7 @@ pub unsafe extern "C" fn gil_open_record_observe(
 }
 
 /// Settles a decided attribute at `now` (ticks): `kind` by name (`Accept`, `Correct`, `Reject`, `Revert`, `Restore`,
-/// `Set`, `Enter`, `Fill`, `Check`, `AcceptOther`, `CorrectOther`), with the parts it needs — `value` for the kinds that
+/// `Set`, `Enter`, `Fill`, `Check`, `AcceptOther`, `CorrectOther`, `Picked`), with the parts it needs — `value` for the kinds that
 /// settle one (null text when none), `values` for `Set` (and for `Restore` of an attribute that takes several, chosen by
 /// giving `values` non-null), and `probability` for `Check` (NaN when none — a `Check` without it is refused; any other kind ignores it). `in_view` is the value
 /// suggested when it was settled (null text when nothing was in view), `in_view_source` the layer of this decider's
