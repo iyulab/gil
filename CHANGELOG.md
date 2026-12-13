@@ -5,7 +5,7 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 [crates/gil/CHANGELOG.md](crates/gil/CHANGELOG.md), and the review statistics (`iyulab-gil-review` and its .NET binding
 `Gil.Review`) theirs in [crates/gil-review/CHANGELOG.md](crates/gil-review/CHANGELOG.md).
 
-## Unreleased
+## 0.35.0
 
 ### Added
 
@@ -19,6 +19,10 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
   backing key last (by settlement time, then record id; never the record asked about again, never a value the
   application filled), so a host that keeps text settled alongside the decision can read it from that record without
   searching its own store. Null for a coarse level's class.
+
+### Changed
+
+- `Gil.Tree` depends on `Microsoft.Extensions.AI.Abstractions` 11.1.0 (was 10.11.0) and `YamlDotNet` 18.1.1.
 
 ## 0.34.0
 
