@@ -42,7 +42,7 @@ def test_an_observed_value_brings_an_answer_with_its_key() -> None:
     assert team["policy"] == "suggest"
     first = team["candidates"][0]
     assert (first["value"], first["source"]) == ("network", "KeyMemory")
-    assert first["evidence"] == {"key": {"attribute": "component", "value": "vpn"}}
+    assert first["evidence"] == {"key": {"attribute": "component", "value": "vpn", "record": "t3"}}
     assert team["answered"] == first["trusted"]
     assert (
         record.answer_partial(decider, "team", "net")["candidates"][0]["value"]
