@@ -475,10 +475,13 @@ fn an_answer_reads_back_with_its_evidence() {
                 value: "network".into(),
                 score: 0.93,
                 source: Source::KeyMemory,
-                evidence: Some(Evidence::Key(Key {
-                    attribute: "component".into(),
-                    value: "vpn".into(),
-                })),
+                evidence: Some(Evidence::Key {
+                    key: Key {
+                        attribute: "component".into(),
+                        value: "vpn".into(),
+                    },
+                    record: Some("t1".into()),
+                }),
                 trusted: true,
             },
             Candidate {

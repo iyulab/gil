@@ -10,6 +10,9 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 - **`schema::SettlementKind` is `#[non_exhaustive]` and has a new kind, `Picked`.** A `match` on it outside the crate
   needs a wildcard arm. **To migrate**: add `_ => …` where you match every kind.
+- **`decider::Evidence::Key` is a struct variant, `Key { key, record }`, and `key_memory::Candidate` gains `record` and
+  is `#[non_exhaustive]`** (see Added). The JSON of the evidence only gains `record` beside `attribute` and `value`.
+  **To migrate**: `Evidence::Key { key, .. }` in place of `Evidence::Key(key)`; build it with `record: None`.
 
 ### Added
 
@@ -19,6 +22,10 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
   thresholds or by the realized precision, whatever `counting` says. `usage::usage` reports such settlements apart:
   `AttributeUsage::picked`, and, against the answer the record keeps, `picked_judged` and `picked_right` (Python: the
   same keys; `OpenRecord.settle` takes `"Picked"`).
+- **The record behind a key-layer candidate.** `Evidence::Key { record }` (and `key_memory::Candidate::record`) names the
+  settled record that settled the value under the backing key last — by settlement time, then record id; never the
+  record asked about again, never a value the application filled — so a host can read what else that record settled.
+  Python: `"record"` in the key evidence.
 
 ## 0.16.0
 

@@ -622,10 +622,13 @@ fn answers_come_from_values_settled_alongside_the_known_ones_without_an_external
     assert!((best.score - (1.0 + 0.95) / (1.0 + 0.95 + 1.0)).abs() < 1e-12);
     assert_eq!(
         best.evidence,
-        Some(Evidence::Key(Key {
-            attribute: "component".into(),
-            value: "printer".into(),
-        }))
+        Some(Evidence::Key {
+            key: Key {
+                attribute: "component".into(),
+                value: "printer".into(),
+            },
+            record: Some("d3".into()),
+        })
     );
     assert_eq!(named(&open.answer(&decider)), ["severity", "team"]);
 }
@@ -862,10 +865,13 @@ fn a_similar_record_outranks_a_guess_but_not_a_value_under_a_strong_enough_key()
             value: "network".into(),
             score: 0.5,
             source: Source::KeyMemory,
-            evidence: Some(Evidence::Key(Key {
-                attribute: "component".into(),
-                value: "vpn".into(),
-            })),
+            evidence: Some(Evidence::Key {
+                key: Key {
+                    attribute: "component".into(),
+                    value: "vpn".into(),
+                },
+                record: Some("d1".into()),
+            }),
             trusted: true,
         }
     );

@@ -44,8 +44,18 @@ impl Source {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum Evidence {
-    /// Another attribute's value (as the key memory keeps it) under which the value was settled.
-    Key(Key),
+    /// Another attribute's value (as the key memory keeps it) under which the value was settled, and the settled record
+    /// that settled it under that key last — by settlement time, then record id, leaving out the record asked about
+    /// again — so a host can read what else that record settled with it. No record for a coarse level's class.
+    Key {
+        #[cfg_attr(feature = "serde", serde(flatten))]
+        key: Key,
+        #[cfg_attr(
+            feature = "serde",
+            serde(default, skip_serializing_if = "Option::is_none")
+        )]
+        record: Option<String>,
+    },
     /// The settled record whose value it is — for a vote, its nearest voter — and how similar that record is.
     Record { id: String, similarity: f64 },
 }
@@ -54,7 +64,7 @@ impl std::fmt::Display for Evidence {
     /// `attribute: value` for a key, the record id for a record — the text a host shows.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Evidence::Key(key) => key.fmt(f),
+            Evidence::Key { key, .. } => key.fmt(f),
             Evidence::Record { id, .. } => f.write_str(id),
         }
     }
@@ -467,7 +477,10 @@ impl Decider {
                 value: c.value,
                 score: c.score,
                 source: Source::KeyMemory,
-                evidence: c.evidence.map(Evidence::Key),
+                evidence: c.evidence.map(|key| Evidence::Key {
+                    key,
+                    record: c.record,
+                }),
                 trusted: c.trusted,
             })
             .collect();
@@ -700,7 +713,7 @@ fn coarse(
         value: class,
         score,
         source: Source::KeyMemory,
-        evidence: Some(Evidence::Key(key)),
+        evidence: Some(Evidence::Key { key, record: None }),
         trusted,
     };
     let from_vote = |(class, score, nearest, _): (String, f64, Match, bool), trusted| Candidate {

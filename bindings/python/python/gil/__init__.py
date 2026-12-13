@@ -647,7 +647,8 @@ def select_key_concentrations(
 
 class Candidate(TypedDict):
     """A value offered for an attribute: its score on its layer's scale, the layer (``source``), what backs it — ``{"key":
-    {"attribute", "value"}}``, ``{"record": {"id", "similarity"}}`` or ``None`` — and whether the layer trusts it."""
+    {"attribute", "value", "record"}}`` (``record``, when present, the settled record that settled the value under that
+    key last), ``{"record": {"id", "similarity"}}`` or ``None`` — and whether the layer trusts it."""
 
     value: str
     score: float

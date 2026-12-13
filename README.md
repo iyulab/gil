@@ -155,8 +155,8 @@ Record snapshot = ticket.Snapshot();   // keep it; OpenRecord.Reopen(schema, sna
 ```
 
 An answer is `Answered` when its first candidate is trusted at the attribute's thresholds; the other candidates are
-offered as untrusted guesses, and each says which layer offered it and what backs it (`Evidence`: the key, or the
-similar record). A person's decision is settled with the kind that says how it was made — `Accept` or `Correct` for
+offered as untrusted guesses, and each says which layer offered it and what backs it (`Evidence`: the key — with
+`KeyEvidence.Record`, the record that settled the value under it last — or the similar record). A person's decision is settled with the kind that says how it was made — `Accept` or `Correct` for
 the answer shown, `Enter` with nothing shown, … — and a value the application settled with no person is `Fill`: memory
 and the replays treat them differently, and memory learns nothing from a `Fill`. Settled records are kept and read back as
 JSON lines (`SettledRecords.FromJsonLines`), one line per settlement, in the form

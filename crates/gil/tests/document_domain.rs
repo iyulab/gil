@@ -300,7 +300,7 @@ fn a_candidate_carries_the_key_or_the_record_it_rests_on() {
         .candidates
         .iter()
         .find_map(|c| match &c.evidence {
-            Some(Evidence::Key(key)) => Some(key),
+            Some(Evidence::Key { key, .. }) => Some(key),
             _ => None,
         })
         .expect("a keyed candidate");

@@ -15,6 +15,10 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
   realized precision, whatever `Counting` says. `Usage.Count` reports such settlements apart: `AttributeUsage.Picked`,
   and, against the answer the record keeps, `PickedJudged` and `PickedRight`. The native library takes the kind by name;
   its interface version is unchanged.
+- **`KeyEvidence.Record`: the record behind a key-layer candidate.** The settled record that settled the value under the
+  backing key last (by settlement time, then record id; never the record asked about again, never a value the
+  application filled), so a host that keeps text settled alongside the decision can read it from that record without
+  searching its own store. Null for a coarse level's class.
 
 ## 0.34.0
 

@@ -88,14 +88,17 @@ fn an_attribute_that_is_not_evidence_never_becomes_a_key() {
     // With the reporter as a key, "Kim" would point to high; without it only the overall frequency is left.
     let ranked = rank(&memory, &schema, "severity", &[("reporter", "Kim")], 1);
 
+    assert_eq!(ranked.len(), 1);
+    let only = &ranked[0];
     assert_eq!(
-        ranked,
-        [Candidate {
-            value: "low".into(),
-            score: 2.0 / 3.0,
-            evidence: None,
-            trusted: false,
-        }]
+        (
+            only.value.as_str(),
+            only.score,
+            &only.evidence,
+            &only.record,
+            only.trusted
+        ),
+        ("low", 2.0 / 3.0, &None, &None, false)
     );
 }
 

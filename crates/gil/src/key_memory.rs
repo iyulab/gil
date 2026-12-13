@@ -57,13 +57,17 @@ struct Share {
     latest: i64,
 }
 
-/// A candidate value: its score, the key that backs it most strongly (none for the attribute's overall frequency), and
-/// whether it is trusted.
+/// A candidate value: its score, the key that backs it most strongly (none for the attribute's overall frequency), the
+/// record that settled it last under that key, and whether it is trusted.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Candidate {
     pub value: String,
     pub score: f64,
     pub evidence: Option<Key>,
+    /// The record that settled the value under `evidence` last — by settlement time, then record id — leaving out the
+    /// record asked about again; none with no key.
+    pub record: Option<String>,
     pub trusted: bool,
 }
 
@@ -382,6 +386,14 @@ impl KeyMemory {
             .take(count)
             .enumerate()
             .map(|(i, (value, score, key))| Candidate {
+                record: index
+                    .values
+                    .get(&Slot::new(SlotKey {
+                        attribute: q.attribute.to_owned(),
+                        key: Some(key.clone()),
+                    }))
+                    .and_then(|counts| counts.latest(&value, excluding))
+                    .map(|record| record.to_string()),
                 value,
                 score,
                 evidence: Some(key),
@@ -413,6 +425,7 @@ impl KeyMemory {
                         value: share.value.clone(),
                         score: share.share,
                         evidence: None,
+                        record: None,
                         trusted: false,
                     });
                 }
@@ -745,6 +758,15 @@ impl Counts {
         if !kept {
             self.forget_fold();
         }
+    }
+
+    /// The record that settled `value` here last — by time, then record id — other than `excluding`.
+    fn latest(&self, value: &str, excluding: Option<&str>) -> Option<&Arc<str>> {
+        self.settled
+            .iter()
+            .filter(|s| &*s.value == value && excluding != Some(&*s.record))
+            .max_by(|a, b| a.at.cmp(&b.at).then_with(|| a.record.cmp(&b.record)))
+            .map(|s| &s.record)
     }
 
     fn forget_fold(&mut self) {

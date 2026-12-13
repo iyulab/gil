@@ -114,6 +114,8 @@ public sealed class ShapeTests
         using var ticket = OpenRecord.Open(schema, "t-1", DateTimeOffset.UnixEpoch);
         var team = ticket.Observe(decider, "channel", "phone").Single();
         team.Answered.Should().BeTrue();
+        // The key evidence names the record that settled the value under the key last: same time, so the last by id.
+        team.Candidates[0].Evidence.Should().Be(new KeyEvidence("channel", "phone") { Record = "h4" });
         ticket.Settle(decider, "team", SettlementKind.Accept, DateTimeOffset.UnixEpoch, value: "network", shown: team, promise: 0.9);
         var saved = ticket.Snapshot();
         saved.Suggested.Should().Equal(new Dictionary<string, string> { ["team"] = "network" });

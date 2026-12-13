@@ -52,6 +52,13 @@ public abstract record Evidence
 /// may differ from the value as settled — under which the candidate was settled.</summary>
 public sealed record KeyEvidence(string Attribute, string Value) : Evidence
 {
+    /// <summary>The settled record that settled the candidate under this key last — by settlement time, then record id,
+    /// leaving out the record asked about again — so the host can read what else it settled with the value; null for a
+    /// coarse level's class.</summary>
+    [JsonPropertyName("record")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Record { get; init; }
+
     /// <summary><c>attribute: value</c>.</summary>
     public override string ToString() => $"{Attribute}: {Value}";
 }
