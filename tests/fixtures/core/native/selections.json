@@ -7941,6 +7941,7 @@
           "memory_floor": null,
           "memory_promise": null,
           "memory_threshold": null,
+          "settled": 182,
           "typed_key_thresholds": null
         },
         {
@@ -7957,6 +7958,7 @@
           "memory_floor": null,
           "memory_promise": null,
           "memory_threshold": null,
+          "settled": 200,
           "typed_key_thresholds": null
         },
         {
@@ -7982,6 +7984,13 @@
       "settled": 200,
       "target_precision": 0.8,
       "version": "{version}"
+    },
+    "counted": {
+      "attributes": {
+        "code": 200,
+        "team": 182
+      },
+      "records": 200
     },
     "options": {
       "counting": [
@@ -8035,6 +8044,7 @@
           "memory_floor": null,
           "memory_promise": null,
           "memory_threshold": null,
+          "settled": 182,
           "typed_key_thresholds": null
         },
         {
@@ -8051,6 +8061,7 @@
           "memory_floor": null,
           "memory_promise": null,
           "memory_threshold": null,
+          "settled": 200,
           "typed_key_thresholds": null
         },
         {
@@ -8085,6 +8096,13 @@
       }
     },
     "stale_at": 220,
+    "stale_attribute": {
+      "attribute_settled": {
+        "attribute": "team",
+        "chosen": 182,
+        "now": 0
+      }
+    },
     "stale_other": "choice",
     "with_layers": {
       "attributes": [

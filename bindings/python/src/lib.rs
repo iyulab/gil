@@ -19,7 +19,7 @@ use gil::replay::{
     select_score_threshold,
 };
 use gil::schema::{Record, Schema, Settlement, SettlementKind};
-use gil::tuning::Tuning;
+use gil::tuning::{Settled, Tuning};
 use gil::usage::usage;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
@@ -917,14 +917,42 @@ fn with_asked<T>(
     then(&choice, rule)
 }
 
-/// The chosen settings of the schema's decided attributes, chosen on `settled` records as the arguments asked
+/// What a choice counts of the records — their number and, by attribute, the settlements of a kind that counts outside
+/// the batches left out — as JSON.
+#[pyfunction]
+#[pyo3(signature = (schema_json, records, counting=None, uncounted_batches=None))]
+fn settled_count_json(
+    schema_json: &str,
+    records: &Records,
+    counting: Option<Vec<String>>,
+    uncounted_batches: Option<Vec<String>>,
+) -> PyResult<String> {
+    let schema = schema(schema_json).map_err(invalid)?;
+    // What is counted does not depend on the target or the fewest answers: any that validate will do.
+    with_asked(
+        1.0,
+        1,
+        counting,
+        uncounted_batches,
+        "every_band",
+        |choice, _| Ok(to_json(&Settled::count(&schema, &records.records, choice))),
+    )
+}
+
+/// The counts `settled_count_json` gives, read back.
+fn settled(json: &str) -> PyResult<Settled> {
+    serde_json::from_str(json).map_err(|e| invalid(format!("the settled counts do not read: {e}")))
+}
+
+/// The chosen settings of the schema's decided attributes, chosen on `settled_json` (as `settled_count_json` gives it;
+/// `attributes` may be left out) as the arguments asked
 /// (`target_precision`, `minimum_answered`, `counting`, `rule`, `uncounted_batches`, as `select_layers_json` reads them),
 /// as JSON.
 #[pyfunction]
-#[pyo3(signature = (schema_json, settled, target_precision, minimum_answered=10, counting=None, rule="every_band", uncounted_batches=None))]
+#[pyo3(signature = (schema_json, settled_json, target_precision, minimum_answered=10, counting=None, rule="every_band", uncounted_batches=None))]
 fn tuning_capture_json(
     schema_json: &str,
-    settled: usize,
+    settled_json: &str,
     target_precision: f64,
     minimum_answered: usize,
     counting: Option<Vec<String>>,
@@ -932,6 +960,7 @@ fn tuning_capture_json(
     uncounted_batches: Option<Vec<String>>,
 ) -> PyResult<String> {
     let schema = schema(schema_json).map_err(invalid)?;
+    let settled = settled(settled_json)?;
     with_asked(
         target_precision,
         minimum_answered,
@@ -998,15 +1027,15 @@ fn tuning_apply_json(tuning_json: &str, schema_json: &str) -> PyResult<String> {
     Ok(serde_json::to_string(&schema).expect("a schema serializes"))
 }
 
-/// Why the tuning no longer stands for the schema with `settled` records, were it chosen now as the arguments ask (as
+/// Why the tuning no longer stands for the schema with `settled_json` now, were it chosen now as the arguments ask (as
 /// `tuning_capture_json`), as JSON — `None` while it does.
 #[pyfunction]
-#[pyo3(signature = (tuning_json, schema_json, settled, target_precision, minimum_answered=10, counting=None, rule="every_band", uncounted_batches=None))]
+#[pyo3(signature = (tuning_json, schema_json, settled_json, target_precision, minimum_answered=10, counting=None, rule="every_band", uncounted_batches=None))]
 #[allow(clippy::too_many_arguments)]
 fn tuning_stale_json(
     tuning_json: &str,
     schema_json: &str,
-    settled: usize,
+    settled_json: &str,
     target_precision: f64,
     minimum_answered: usize,
     counting: Option<Vec<String>>,
@@ -1015,6 +1044,7 @@ fn tuning_stale_json(
 ) -> PyResult<Option<String>> {
     let schema = schema(schema_json).map_err(invalid)?;
     let tuning = tuning(tuning_json)?;
+    let settled = settled(settled_json)?;
     with_asked(
         target_precision,
         minimum_answered,
@@ -1077,6 +1107,7 @@ fn _gil(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(schema_with_layers_json, m)?)?;
     m.add_function(wrap_pyfunction!(tuning_apply_json, m)?)?;
     m.add_function(wrap_pyfunction!(tuning_promise_json, m)?)?;
+    m.add_function(wrap_pyfunction!(settled_count_json, m)?)?;
     m.add_function(wrap_pyfunction!(tuning_stale_json, m)?)?;
     m.add_function(wrap_pyfunction!(tuning_stale_carried_json, m)?)?;
     m.add_function(wrap_pyfunction!(stale_realized_json, m)?)?;

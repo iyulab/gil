@@ -17,7 +17,7 @@ use gil::replay::{
     select_key_fields, select_layers,
 };
 use gil::schema::{Record, Schema, SettlementKind};
-use gil::tuning::Tuning;
+use gil::tuning::{Settled, Tuning};
 use gil::usage::usage;
 use gil_native::*;
 use serde_json::{Value, json};
@@ -252,10 +252,15 @@ fn the_other_selections_and_a_tuning_come_back_as_the_core_gives_them() {
         counting: None,
         uncounted_batches: &[],
     };
-    let status = unsafe { gil_tuning_capture(handles.schema, early.len(), s(asked), &mut len) };
+    let status = unsafe { gil_settled_count(handles.schema, handles.records, s(asked), &mut len) };
+    let counted = result(status, len);
+    let core_counted = Settled::count(&schema, &early, &core_asked);
+    assert_eq!(counted, serde_json::to_value(&core_counted).unwrap());
+    let status =
+        unsafe { gil_tuning_capture(handles.schema, s(&counted.to_string()), s(asked), &mut len) };
     let captured = result(status, len);
     let mut core_tuning =
-        Tuning::capture(&schema, early.len(), &core_asked, ThresholdRule::EveryBand);
+        Tuning::capture(&schema, core_counted, &core_asked, ThresholdRule::EveryBand);
     assert_eq!(captured, serde_json::to_value(&core_tuning).unwrap());
 
     let thresholds = pooled["thresholds"].to_string();
@@ -298,12 +303,14 @@ fn the_other_selections_and_a_tuning_come_back_as_the_core_gives_them() {
     assert!(refused.is_null());
     assert!(last_error().contains("no coarse level"), "{}", last_error());
 
+    // A number of records alone, with no attribute named, judges the records only.
+    let alone = |records: usize| json!({ "records": records }).to_string();
     let stale = |settled: usize, len: &mut usize| {
         let status = unsafe {
             gil_tuning_stale(
                 s(&promised.to_string()),
                 handles.schema,
-                settled,
+                s(&alone(settled)),
                 s(asked),
                 len,
             )
@@ -327,7 +334,7 @@ fn the_other_selections_and_a_tuning_come_back_as_the_core_gives_them() {
             gil_tuning_stale(
                 s(&promised.to_string()),
                 handles.schema,
-                early.len(),
+                s(&alone(early.len())),
                 s(options),
                 len,
             )
@@ -359,12 +366,20 @@ fn the_other_selections_and_a_tuning_come_back_as_the_core_gives_them() {
         gil_tuning_stale(
             s(&promised.to_string()),
             handles.schema,
-            early.len(),
+            s(&alone(early.len())),
             s(r#"{"target_precision":1.5,"minimum_answered":10}"#),
             &mut len,
         )
     };
     assert_eq!(refused, GIL_INVALID_INPUT);
+    let refused =
+        unsafe { gil_tuning_capture(handles.schema, s(r#"{"record":300}"#), s(asked), &mut len) };
+    assert_eq!(refused, GIL_INVALID_INPUT);
+    assert!(
+        last_error().contains("the settled counts do not read"),
+        "{}",
+        last_error()
+    );
     // A tuning carried from elsewhere: the count of records here is no reason; the score scale and the settings are.
     let carried = |tuning: &str, len: &mut usize| {
         let status = unsafe { gil_tuning_stale_carried(s(tuning), handles.schema, len) };

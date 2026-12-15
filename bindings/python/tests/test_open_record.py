@@ -469,3 +469,41 @@ def test_a_check_of_a_class_is_right_when_the_value_settled_is_of_the_class() ->
     for coarse, right in [({"coarse": {"prefix": 2}}, 1), ({}, 0)]:
         schema = gil.Schema.from_dict({"name": "item", "attributes": [{"name": "code", "role": "decided", **coarse}]})
         assert gil.usage(schema, held)["code"]["first_checks_right"] == right
+
+
+def test_an_attribute_whose_own_settlements_went_makes_the_tuning_stale() -> None:
+    """The records as many, one attribute's values handed over as filled: nothing of it is counted any more."""
+
+    def settled(kind: str) -> gil.Records:
+        return gil.records(
+            [
+                {
+                    "id": f"t{i}",
+                    "settled_at": i,
+                    "values": {"summary": "vpn drops", "team": "network"},
+                    "settlements": {"team": kind},
+                }
+                for i in range(30)
+            ]
+        )
+
+    counting = ["Enter", "Check"]
+    before = gil.count_settled(SCHEMA, settled("Enter"), counting)
+    assert before["records"] == 30 and before["attributes"]["team"] == 30
+    after = gil.count_settled(SCHEMA, settled("Fill"), counting)
+    assert after["records"] == 30 and after["attributes"]["team"] == 0
+    tuning = gil.capture_tuning(SCHEMA, before, 0.8, counting=counting)
+    assert gil.tuning_stale(tuning, SCHEMA, before, 0.8, counting=counting) is None
+    assert gil.tuning_stale(tuning, SCHEMA, after, 0.8, counting=counting) == {
+        "attribute_settled": {"attribute": "team", "chosen": 30, "now": 0}
+    }
+    # A number of records alone judges no attribute.
+    assert gil.tuning_stale(tuning, SCHEMA, 30, 0.8, counting=counting) is None
+    # Nor does a tuning that knew none: its JSON has no count to read.
+    unknown = gil.capture_tuning(SCHEMA, 30, 0.8, counting=counting)
+    assert all("settled" not in a for a in unknown["attributes"])
+    assert gil.tuning_stale(unknown, SCHEMA, after, 0.8, counting=counting) is None
+    # The batches left out are in neither count.
+    batch = [{"id": "b", "settled_at": 99, "values": {"team": "network"}, "batch": "bulk"}]
+    left_out = gil.count_settled(SCHEMA, gil.records(batch), uncounted_batches=["bulk"])
+    assert left_out["records"] == 0 and left_out["attributes"]["team"] == 0

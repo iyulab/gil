@@ -5,6 +5,35 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 [crates/gil/CHANGELOG.md](crates/gil/CHANGELOG.md), and the review statistics (`iyulab-gil-review` and its .NET binding
 `Gil.Review`) theirs in [crates/gil-review/CHANGELOG.md](crates/gil-review/CHANGELOG.md).
 
+## Unreleased
+
+### Breaking
+
+- **`Tuning.Capture` and `Tuning.Stale` take `SettledCounts` in place of the number of records.** A number converts to it,
+  so `Capture(schema, records.Count, options)` compiles as before; code compiled against the earlier signature must be
+  built again. The native library's interface is version 10. **To migrate**: pass
+  `SettledCounts.Count(schema, records, options)` to have each attribute's settlements judged too (see Added), and handle
+  `Stale.AttributeSettled` where you tell the reasons apart.
+
+### Added
+
+- **A tuning is stale when one attribute's own settlements moved by a tenth.** Only the number of records was compared,
+  so when an attribute's values were handed over again as `Fill` because its meaning changed, or the attribute passed
+  from people to an import, its thresholds stood on settlements no longer counted while the records stayed as many.
+  `SettledCounts.Count` counts the records and each attribute's settlements as the replays do, `AttributeTuning.Settled`
+  keeps the attribute's count, and the reason is `Stale.AttributeSettled`. An attribute with fewer settlements than
+  `MinimumAnswered`, at the choice and now, is not judged: no threshold could rest on them. A `Keeper` counts them itself,
+  so one with sparsely settled attributes chooses again more often than before. Given a number
+  of records alone — or a tuning written before this — no attribute is judged apart.
+
+### Notes for a host that may roll back
+
+- **JSON written with what a version adds does not read in the version before.** A tuning that holds an attribute's
+  `settled` is refused by 0.35.0 and before as an unknown field; captured with a number of records alone it has none and
+  reads there. Likewise (since 0.35.0) a settled record whose settlement is `Picked` is refused by 0.34.0 and before as an
+  unknown kind, while records without one read in both directions. Before rolling back, drop the tuning and choose again,
+  and take those records out or write their kind anew.
+
 ## 0.35.0
 
 ### Added

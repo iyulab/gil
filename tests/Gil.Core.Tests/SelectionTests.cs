@@ -249,7 +249,10 @@ public sealed class SelectionTests
         var thresholds = Of("layers").First()["result"]!["thresholds"]!.ToJsonString();
 
         var asked = Options(call["options"]!);
-        var captured = Tuning.Capture(schema, (int)call["settled"]!, asked);
+        var counted = SettledCounts.Count(schema, records, asked);
+        Same(JsonSerializer.Serialize(counted, CoreJson.Default.SettledCounts), call["counted"], "counted");
+        counted.Records.Should().Be((int)call["settled"]!);
+        var captured = Tuning.Capture(schema, counted, asked);
         Same(captured.ToJson(), Versioned(call["captured"], captured.Version), "captured");
         Tuning.FromJson(captured.ToJson()).Should().BeEquivalentTo(captured);
         var layers = Replay.SelectLayers(schema, (string)call["attribute"]!, records, Options(Of("layers").First()["options"]!));
@@ -282,6 +285,14 @@ public sealed class SelectionTests
         stale.Should().BeOfType<Stale.Settled>().Which.Now.Should().Be((int)call["stale_at"]!);
         Same(JsonSerializer.Serialize(stale, CoreJson.Default.Stale), call["stale"], "stale");
         (promised with { Version = "0.0.1" }).Stale(schema, Chosen, asked).Should().Be(new Stale.Version("0.0.1"));
+
+        // One attribute's settlements gone while the records are as many; a number of records alone judges none.
+        var emptied = counted with { Attributes = new Dictionary<string, int>(counted.Attributes) { [attribute] = 0 } };
+        var gone = promised.Stale(schema, emptied, asked);
+        gone.Should().Be(new Stale.AttributeSettled(attribute, counted.Attributes[attribute], 0));
+        Same(JsonSerializer.Serialize(gone, CoreJson.Default.Stale), call["stale_attribute"], "stale attribute");
+        promised.Stale(schema, counted.Records, asked).Should().BeNull();
+        FluentActions.Invoking(() => promised.Stale(schema, -1, asked)).Should().Throw<ArgumentOutOfRangeException>();
 
         // What it was asked with: another target says so, as the C ABI gave it; so does a tuning that recorded none.
         var other = promised.Stale(schema, Chosen, Options(call["options_other"]!));

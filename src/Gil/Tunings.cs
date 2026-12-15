@@ -4,6 +4,28 @@ using System.Text.Json.Serialization;
 
 namespace Gil;
 
+/// <summary>What a choice rests on, in numbers: how many records it counts and how many settlements of each attribute —
+/// what <see cref="Tuning.Capture"/> records and <see cref="Tuning.Stale"/> compares. <see cref="Count"/> counts them as
+/// the replays do; a number of records alone converts to one that knows no attribute.</summary>
+/// <param name="Records">The records counted: those settled, less the ones of a batch left uncounted
+/// (<see cref="SelectionOptions.UncountedBatches"/>).</param>
+public sealed record SettledCounts(int Records)
+{
+    /// <summary>By attribute, the settlements counted. An attribute not named is not known, which is not the same as 0: it
+    /// is not judged.</summary>
+    public IReadOnlyDictionary<string, int> Attributes { get; init; } = ReadOnlyDictionary<string, int>.Empty;
+
+    /// <summary>What a choice asked as <paramref name="options"/> counts of <paramref name="records"/>: the records outside
+    /// the batches left out and, of each decided attribute that takes one value, the settlements of a kind that counts. A
+    /// record settled again counts again.</summary>
+    /// <exception cref="ArgumentException">The options are out of range.</exception>
+    public static SettledCounts Count(Schema schema, SettledRecords records, SelectionOptions options) =>
+        JsonSerializer.Deserialize(TuningJson.CountJson(schema, records, options), CoreJson.Default.SettledCounts)!;
+
+    /// <summary>A number of records alone, its attributes not known.</summary>
+    public static implicit operator SettledCounts(int records) => new(records);
+}
+
 /// <summary>The settings the replays chose for a schema's decided attributes and what they were chosen on — one record a
 /// host keeps between runs (<see cref="ToJson"/>, <see cref="FromJson"/>), puts back at start-up (<see cref="Apply"/>)
 /// and asks whether it still stands (<see cref="Stale"/>).</summary>
@@ -25,17 +47,18 @@ public sealed record Tuning(
     public uint Scale { get; init; }
 
     /// <summary>The fingerprint of what the choice was asked with: the target, the fewest answers, the kinds counted, the
-    /// batches left out and the rule; 0 for a tuning written before it was recorded. <see cref="Stale(Schema, int,
+    /// batches left out and the rule; 0 for a tuning written before it was recorded. <see cref="Stale(Schema, SettledCounts,
     /// SelectionOptions)"/> compares it.</summary>
     [JsonPropertyName("choice"), JsonConverter(typeof(FingerprintConverter))]
     public ulong Choice { get; init; }
 
     /// <summary>The chosen settings as <paramref name="schema"/>'s decided attributes now hold them, chosen on
-    /// <paramref name="settled"/> records as <paramref name="options"/> asked — the target, the fewest answers, the kinds
+    /// <paramref name="settled"/> (<see cref="SettledCounts.Count"/>, or a number of records alone) as
+    /// <paramref name="options"/> asked — the target, the fewest answers, the kinds
     /// counted, the batches left out and the rule, as the selections that chose them were given them; the promises are
     /// left unrecorded — <see cref="Promise"/> records a layers selection's.</summary>
     /// <exception cref="ArgumentException">The options are out of range.</exception>
-    public static Tuning Capture(Schema schema, int settled, SelectionOptions options) =>
+    public static Tuning Capture(Schema schema, SettledCounts settled, SelectionOptions options) =>
         Read(TuningJson.CaptureJson(schema, settled, options));
 
     /// <summary>A tuning kept as JSON in the core's form.</summary>
@@ -117,11 +140,13 @@ public sealed record Tuning(
     /// may name key attributes this one does not have.</exception>
     public Schema Apply(Schema schema) => TuningJson.Apply(ToJson(), schema);
 
-    /// <summary>Why the tuning no longer stands for <paramref name="schema"/> with <paramref name="settled"/> records, were
+    /// <summary>Why the tuning no longer stands for <paramref name="schema"/> with <paramref name="settled"/> now, were
     /// it chosen now as <paramref name="options"/> ask — another version of the core, a changed setting it rests on, what
-    /// it was asked with changed (<see cref="Stale.Choice"/>), or a tenth more or fewer records — or null while it does.</summary>
+    /// it was asked with changed (<see cref="Stale.Choice"/>), a tenth more or fewer records, or a tenth more or fewer
+    /// counted settlements of one attribute (<see cref="Stale.AttributeSettled"/>, judged where both the tuning and
+    /// <paramref name="settled"/> know them) — or null while it does.</summary>
     /// <exception cref="ArgumentException">The options are out of range.</exception>
-    public Stale? Stale(Schema schema, int settled, SelectionOptions options) =>
+    public Stale? Stale(Schema schema, SettledCounts settled, SelectionOptions options) =>
         TuningJson.StaleJson(ToJson(), schema, settled, options) is { } found
             ? JsonSerializer.Deserialize(found, CoreJson.Default.Stale)
             : null;
@@ -130,7 +155,7 @@ public sealed record Tuning(
     /// cannot be chosen again here — no longer stands for <paramref name="schema"/>: another score scale
     /// (<see cref="Stale.Scale"/>) or a changed setting the choice rests on (<see cref="Stale.Schema"/>); null while it
     /// does. Another version of the core, what it was asked with, or a different number of settled records here, is no
-    /// reason — <see cref="Stale(Schema, int, SelectionOptions)"/> says those for a tuning chosen on this store's own
+    /// reason — <see cref="Stale(Schema, SettledCounts, SelectionOptions)"/> says those for a tuning chosen on this store's own
     /// records.</summary>
     public Stale? StaleCarried(Schema schema) =>
         TuningJson.StaleCarriedJson(ToJson(), schema) is { } found
@@ -184,6 +209,11 @@ public sealed record AttributeTuning(string Attribute)
     /// <summary>The precision the coarse level's chosen memory threshold promised for the next classes it
     /// offers.</summary>
     public double? CoarseMemoryPromise { get; init; }
+
+    /// <summary>How many of this attribute's settlements the choice counted (<see cref="SettledCounts.Attributes"/>); null
+    /// when it was not told, as in a tuning written before it was recorded — then the attribute's own count is no reason
+    /// to choose again.</summary>
+    public int? Settled { get; init; }
 }
 
 /// <summary>Why a tuning no longer stands.</summary>
@@ -215,6 +245,13 @@ public abstract record Stale
     /// <param name="Chosen">How many were settled when it was chosen.</param>
     /// <param name="Now">How many are settled now.</param>
     public sealed record Settled(int Chosen, int Now) : Stale;
+
+    /// <summary>The settlements of <paramref name="Attribute"/> the choice counts grew or shrank by a tenth or more since
+    /// the choice, while the records did not.</summary>
+    /// <param name="Attribute">The attribute whose settlements changed.</param>
+    /// <param name="Chosen">How many of its settlements counted when it was chosen.</param>
+    /// <param name="Now">How many count now.</param>
+    public sealed record AttributeSettled(string Attribute, int Chosen, int Now) : Stale;
 
     /// <summary>Of <paramref name="Attribute"/>'s last <paramref name="Judged"/> answers whose rightness came back, only
     /// <paramref name="Right"/> were — under the target less 0.15. A keeper watching says it
@@ -367,7 +404,7 @@ internal sealed class StaleConverter : JsonConverter<Stale>
             {
                 "schema" => new Stale.Schema(),
                 "choice" => new Stale.Choice(),
-                var other => throw new JsonException($"a stale reason is version, scale, schema, choice, settled or realized, not {other}"),
+                var other => throw new JsonException($"a stale reason is version, scale, schema, choice, settled, attribute_settled or realized, not {other}"),
             };
         }
 
@@ -380,11 +417,15 @@ internal sealed class StaleConverter : JsonConverter<Stale>
                 reason.Value.GetProperty("chosen").GetUInt32(), reason.Value.GetProperty("now").GetUInt32()),
             "settled" => new Stale.Settled(
                 reason.Value.GetProperty("chosen").GetInt32(), reason.Value.GetProperty("now").GetInt32()),
+            "attribute_settled" => new Stale.AttributeSettled(
+                reason.Value.GetProperty("attribute").GetString()!,
+                reason.Value.GetProperty("chosen").GetInt32(),
+                reason.Value.GetProperty("now").GetInt32()),
             "realized" => new Stale.Realized(
                 reason.Value.GetProperty("attribute").GetString()!,
                 reason.Value.GetProperty("right").GetInt32(),
                 reason.Value.GetProperty("judged").GetInt32()),
-            _ => throw new JsonException($"a stale reason is version, scale, schema, choice, settled or realized, not {reason.Name}"),
+            _ => throw new JsonException($"a stale reason is version, scale, schema, choice, settled, attribute_settled or realized, not {reason.Name}"),
         };
     }
 
@@ -416,6 +457,15 @@ internal sealed class StaleConverter : JsonConverter<Stale>
             case Stale.Settled settled:
                 writer.WriteStartObject();
                 writer.WriteStartObject("settled");
+                writer.WriteNumber("chosen", settled.Chosen);
+                writer.WriteNumber("now", settled.Now);
+                writer.WriteEndObject();
+                writer.WriteEndObject();
+                break;
+            case Stale.AttributeSettled settled:
+                writer.WriteStartObject();
+                writer.WriteStartObject("attribute_settled");
+                writer.WriteString("attribute", settled.Attribute);
                 writer.WriteNumber("chosen", settled.Chosen);
                 writer.WriteNumber("now", settled.Now);
                 writer.WriteEndObject();

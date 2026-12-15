@@ -476,7 +476,9 @@ TARGET = 0.8
 def tune(records):
     base = gil.Schema.from_dict(definition)
     layers, _ = gil.select_layers(base, "team", records, target_precision=TARGET, decisions=False)
-    tuning = gil.capture_tuning(base.with_layers("team", layers), len(records), TARGET)
+    tuning = gil.capture_tuning(
+        base.with_layers("team", layers), gil.count_settled(base, records), TARGET
+    )
     return gil.record_promise(tuning, "team", layers)
 
 
@@ -484,16 +486,18 @@ Path("ticket.tuning.json").write_text(json.dumps(tune(records)))
 ```
 
 A layer with no `chosen` threshold is left unset and does not answer the attribute (its `absence` says why). `capture_tuning` and
-`tuning_stale` take the number of settled records, not the records, and what the choice is asked with: the target, and as
+`tuning_stale` take what the choice counts of the records — `count_settled`: their number and, by attribute, the
+settlements that count (the number alone, `len(records)`, also does, and then no attribute is judged apart) — and what the choice is asked with: the target, and as
 for `select_layers` the fewest answers, the kinds counted, the batches left out and the rule. At start-up, `tuning_stale`
 says whether the kept tuning still stands — the same package version, the same settings it rests on, the same settings it
-was asked with (`"choice"` when they changed), and less than a tenth more or fewer records — and `apply_tuning` puts it back
+was asked with (`"choice"` when they changed), less than a tenth more or fewer records, and less than a tenth more or
+fewer counted settlements of each attribute (`"attribute_settled"`) — and `apply_tuning` puts it back
 on the schema; otherwise choose again:
 
 ```python
 tuning = json.loads(Path("ticket.tuning.json").read_text())
 base = gil.Schema.from_dict(definition)
-if gil.tuning_stale(tuning, base, len(records), TARGET) is not None:
+if gil.tuning_stale(tuning, base, gil.count_settled(base, records), TARGET) is not None:
     tuning = tune(records)
 schema = gil.apply_tuning(tuning, base)
 ```

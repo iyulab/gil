@@ -21,6 +21,7 @@ __all__ = [
     "select_key_fields_json",
     "select_layers_json",
     "select_score_threshold_json",
+    "settled_count_json",
     "stale_realized_json",
     "tuning_apply_json",
     "tuning_capture_json",
@@ -237,16 +238,25 @@ class OpenRecord:
     def snapshot(self) -> str:
         """The record as it stands, to save — JSON in the form records are read in."""
 
+def settled_count_json(
+    schema_json: str,
+    records: Records,
+    counting: list[str] | None = None,
+    uncounted_batches: list[str] | None = None,
+) -> str:
+    """What a choice counts of the records — their number and, by attribute, the settlements of a kind that counts outside
+    the batches left out — as JSON."""
+
 def tuning_capture_json(
     schema_json: str,
-    settled: int,
+    settled_json: str,
     target_precision: float,
     minimum_answered: int = 10,
     counting: list[str] | None = None,
     rule: str = "every_band",
     uncounted_batches: list[str] | None = None,
 ) -> str:
-    """The chosen settings of the schema's decided attributes, chosen on `settled` records as the arguments asked
+    """The chosen settings of the schema's decided attributes, chosen on `settled_json` (as `settled_count_json` gives it) as the arguments asked
     (`target_precision`, `minimum_answered`, `counting`, `rule`, `uncounted_batches`, as `select_layers_json` reads them), as JSON."""
 
 def tuning_promise_json(
@@ -269,14 +279,14 @@ def tuning_apply_json(tuning_json: str, schema_json: str) -> str:
 def tuning_stale_json(
     tuning_json: str,
     schema_json: str,
-    settled: int,
+    settled_json: str,
     target_precision: float,
     minimum_answered: int = 10,
     counting: list[str] | None = None,
     rule: str = "every_band",
     uncounted_batches: list[str] | None = None,
 ) -> str | None:
-    """Why the tuning no longer stands for the schema with `settled` records, were it chosen now as the arguments ask (as
+    """Why the tuning no longer stands for the schema with `settled_json` now, were it chosen now as the arguments ask (as
     `tuning_capture_json`), as JSON — `None` while it does."""
 
 def tuning_stale_carried_json(tuning_json: str, schema_json: str) -> str | None:

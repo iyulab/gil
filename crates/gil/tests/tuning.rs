@@ -7,8 +7,8 @@ use gil::replay::{
     Choice, LayerThresholds, ThresholdChoice, ThresholdReplay, ThresholdRule,
     select_score_threshold,
 };
-use gil::schema::{Attribute, AttributeRole, CoarseLevel, Schema, SettlementKind};
-use gil::tuning::{SCALE, Stale, Tuning, VERSION, choice_fingerprint, fingerprint};
+use gil::schema::{Attribute, AttributeRole, CoarseLevel, Record, Schema, SettlementKind};
+use gil::tuning::{SCALE, Settled, Stale, Tuning, VERSION, choice_fingerprint, fingerprint};
 
 /// What a choice is asked with: `target` and the defaults of a host that sets nothing else.
 fn asked(target_precision: f64) -> Choice<'static> {
@@ -581,4 +581,113 @@ fn the_fingerprints_are_hex_text_in_json_and_survive_a_reader_that_holds_numbers
     let mut negative = serde_json::to_value(&tuning).unwrap();
     negative["choice"] = serde_json::json!(-1);
     assert!(serde_json::from_value::<Tuning>(negative).is_err());
+}
+
+/// `n` records settling both `team`, as `kind`, and `code`, as entered.
+fn settled_as(n: usize, kind: SettlementKind) -> Vec<Record> {
+    (0..n)
+        .map(|i| Record {
+            id: format!("t{i}"),
+            values: BTreeMap::from([
+                ("team".to_owned(), "network".to_owned()),
+                ("code".to_owned(), "1201".to_owned()),
+            ]),
+            settled_at: i as i64,
+            settlements: BTreeMap::from([
+                ("team".to_owned(), kind),
+                ("code".to_owned(), SettlementKind::Enter),
+            ]),
+            ..Record::default()
+        })
+        .collect()
+}
+
+#[test]
+fn an_attribute_whose_own_settlements_went_is_stale_while_the_records_are_as_many() {
+    let people = [SettlementKind::Enter, SettlementKind::Check];
+    let asked = Choice {
+        counting: Some(&people),
+        ..asked(0.8)
+    };
+    let rule = ThresholdRule::EveryBand;
+    let chosen = tuned();
+    let before = Settled::count(&chosen, &settled_as(30, SettlementKind::Enter), &asked);
+    assert_eq!(before.records, 30);
+    assert_eq!(
+        before.attributes,
+        BTreeMap::from([("code".to_owned(), 30), ("team".to_owned(), 30)])
+    );
+    let tuning = Tuning::capture(&chosen, before.clone(), &asked, rule);
+    assert_eq!(tuning.stale(&chosen, before, &asked, rule), None);
+
+    // The same records, one attribute's values handed over as filled: nothing of it is counted any more.
+    let after = Settled::count(&chosen, &settled_as(30, SettlementKind::Fill), &asked);
+    assert_eq!(after.records, 30);
+    assert_eq!(
+        tuning.stale(&chosen, after.clone(), &asked, rule),
+        Some(Stale::AttributeSettled {
+            attribute: "team".into(),
+            chosen: 30,
+            now: 0
+        })
+    );
+
+    // By a tenth, as the records are.
+    let with_team = |now: usize| {
+        let mut settled = after.clone();
+        settled.attributes.insert("team".into(), now);
+        tuning.stale(&chosen, settled, &asked, rule)
+    };
+    assert_eq!(with_team(28), None);
+    assert!(with_team(27).is_some() && with_team(33).is_some());
+
+    // Fewer than a threshold may rest on, at the choice and now: nothing could be chosen, so nothing is asked again.
+    let few = |count: usize| Settled {
+        records: 30,
+        attributes: BTreeMap::from([("team".to_owned(), count)]),
+    };
+    let sparse = Tuning::capture(&chosen, few(3), &asked, rule);
+    assert_eq!(sparse.stale(&chosen, few(9), &asked, rule), None);
+    assert!(sparse.stale(&chosen, few(10), &asked, rule).is_some());
+
+    // Not known on either side, it is not judged; 0 is known.
+    assert_eq!(tuning.stale(&chosen, 30, &asked, rule), None);
+    let unknown = Tuning::capture(&chosen, 30, &asked, rule);
+    assert_eq!(unknown.stale(&chosen, after, &asked, rule), None);
+}
+
+#[test]
+fn what_is_counted_is_what_the_replays_count() {
+    let mut records = settled_as(6, SettlementKind::Enter);
+    records[0]
+        .settlements
+        .insert("team".into(), SettlementKind::Picked);
+    records[1].values.remove("team");
+    records[2].batch = Some("import".into());
+    records[3]
+        .settlements
+        .insert("team".into(), SettlementKind::Check);
+    records[3].probabilities.insert("team".into(), 0.2);
+    records[4].settlements.clear();
+
+    let uncounted = ["import".to_owned()];
+    let every = Choice {
+        uncounted_batches: &uncounted,
+        ..asked(0.8)
+    };
+    let counts = |choice: &Choice| {
+        let settled = Settled::count(&schema(), &records, choice);
+        (
+            settled.records,
+            settled.attributes["team"],
+            settled.attributes["code"],
+        )
+    };
+    assert_eq!(counts(&every), (5, 3, 5));
+    let kinds = [SettlementKind::Enter];
+    let entered = Choice {
+        counting: Some(&kinds),
+        ..every
+    };
+    assert_eq!(counts(&entered), (5, 1, 4));
 }

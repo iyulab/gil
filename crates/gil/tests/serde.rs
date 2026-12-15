@@ -389,6 +389,7 @@ fn a_tuning_and_its_staleness_read_back() {
         attribute: "team".into(),
         key_threshold: Some(0.83),
         key_promise: Some(0.912),
+        settled: Some(310),
         typed_key_thresholds: Some(vec![None, Some(0.7)]),
         ..AttributeTuning::default()
     }];

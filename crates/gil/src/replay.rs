@@ -650,7 +650,9 @@ pub fn select_typed_key_thresholds_with(
     TypedKeyThresholds { by_length }
 }
 
-fn weight(record: &Record, attribute: &str, counted: Counted) -> f64 {
+/// What `record`'s settlement of `attribute` counts as: 0 when a choice does not count it, one over its probability for a
+/// check, 1 otherwise.
+pub(crate) fn weight(record: &Record, attribute: &str, counted: Counted) -> f64 {
     let kind = record.settlements.get(attribute).copied();
     if kind == Some(SettlementKind::Picked) {
         return 0.0; // picked by a rule, not drawn: never counted, whatever `counting` says

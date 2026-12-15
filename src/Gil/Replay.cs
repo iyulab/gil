@@ -228,19 +228,43 @@ public static class Replay
 /// <summary>A tuning through the C ABI, as JSON in the core's form.</summary>
 internal static class TuningJson
 {
-    /// <summary>The chosen settings of the schema's decided attributes, chosen on <paramref name="settled"/> records as
-    /// <paramref name="options"/> asked (the target, the fewest answers, the kinds counted, the batches left out and the
-    /// rule; the rest are not read).</summary>
-    internal static unsafe string CaptureJson(Schema schema, int settled, SelectionOptions options)
+    /// <summary>What a choice asked as <paramref name="options"/> counts of <paramref name="records"/>.</summary>
+    internal static unsafe string CountJson(Schema schema, SettledRecords records, SelectionOptions options)
     {
         ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(records);
         ArgumentNullException.ThrowIfNull(options);
-        ArgumentOutOfRangeException.ThrowIfNegative(settled);
+        Native.EnsureCompatible();
         var json = new Utf8(Replay.Options(options));
         nuint length;
         fixed (byte* o = &json.Pin())
         {
-            return Native.Result(Native.TuningCapture(schema.Handle, (nuint)settled, json.At(o), &length));
+            return Native.Result(Native.SettledCount(schema.Handle, records.Handle, json.At(o), &length));
+        }
+    }
+
+    /// <summary>The counts as the core reads them.</summary>
+    private static Utf8 Counts(SettledCounts settled)
+    {
+        ArgumentNullException.ThrowIfNull(settled);
+        ArgumentOutOfRangeException.ThrowIfNegative(settled.Records, nameof(settled));
+        return new Utf8(JsonSerializer.Serialize(settled, CoreJson.Default.SettledCounts));
+    }
+
+    /// <summary>The chosen settings of the schema's decided attributes, chosen on <paramref name="settled"/> as
+    /// <paramref name="options"/> asked (the target, the fewest answers, the kinds counted, the batches left out and the
+    /// rule; the rest are not read).</summary>
+    internal static unsafe string CaptureJson(Schema schema, SettledCounts settled, SelectionOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(options);
+        var counts = Counts(settled);
+        var json = new Utf8(Replay.Options(options));
+        nuint length;
+        fixed (byte* c = &counts.Pin())
+        fixed (byte* o = &json.Pin())
+        {
+            return Native.Result(Native.TuningCapture(schema.Handle, counts.At(c), json.At(o), &length));
         }
     }
 
@@ -284,23 +308,24 @@ internal static class TuningJson
         return Schema.Own(output);
     }
 
-    /// <summary>Why the tuning no longer stands for <paramref name="schema"/> with <paramref name="settled"/> records, were
+    /// <summary>Why the tuning no longer stands for <paramref name="schema"/> with <paramref name="settled"/> now, were
     /// it chosen now as <paramref name="options"/> ask, as JSON — <c>null</c> while it does.</summary>
     /// <exception cref="ArgumentException">The tuning does not read, or the options are out of range.</exception>
-    internal static unsafe string? StaleJson(string tuningJson, Schema schema, int settled, SelectionOptions options)
+    internal static unsafe string? StaleJson(string tuningJson, Schema schema, SettledCounts settled, SelectionOptions options)
     {
         ArgumentNullException.ThrowIfNull(tuningJson);
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(options);
-        ArgumentOutOfRangeException.ThrowIfNegative(settled);
+        var counts = Counts(settled);
         var tuning = new Utf8(tuningJson);
         var asked = new Utf8(Replay.Options(options));
         nuint length;
         string found;
         fixed (byte* t = &tuning.Pin())
+        fixed (byte* c = &counts.Pin())
         fixed (byte* o = &asked.Pin())
         {
-            found = Native.Result(Native.TuningStale(tuning.At(t), schema.Handle, (nuint)settled, asked.At(o), &length));
+            found = Native.Result(Native.TuningStale(tuning.At(t), schema.Handle, counts.At(c), asked.At(o), &length));
         }
 
         return found == "null" ? null : found;

@@ -7,16 +7,17 @@
 //! [`Tuning::apply`] at start-up, and asks [`Tuning::stale`] whether the choice still stands: it does not once this crate's
 //! version changed (a new version may score differently), once a setting the choice rests on changed (an attribute's
 //! domain, its dependencies, its votes …), once what it was asked with changed (the target, the fewest answers, which
-//! settlements count, which batches are left out, the rule — [`choice_fingerprint`]), or once the settled records grew or
-//! shrank by a tenth since the choice — the rule the first consuming application chose by. A tuning chosen on records
+//! settlements count, which batches are left out, the rule — [`choice_fingerprint`]), or once the settled records, or one
+//! attribute's counted settlements, grew or shrank by a tenth since the choice — the rule the first consuming application
+//! chose by. [`Settled::count`] counts both as the replays do. A tuning chosen on records
 //! kept elsewhere cannot be chosen again here: [`Tuning::stale_carried`] asks only whether the score scale ([`SCALE`])
 //! and the settings the choice rests on still hold.
 
 use std::collections::BTreeMap;
 
 use crate::decider::Source;
-use crate::replay::{Choice, LayerThresholds, ThresholdRule, fnv1a};
-use crate::schema::{AttributeRole, Schema};
+use crate::replay::{Choice, LayerThresholds, ThresholdRule, fnv1a, weight};
+use crate::schema::{AttributeRole, Record, Schema};
 
 /// This crate's version — what a tuning records it was chosen with.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -75,6 +76,84 @@ mod fingerprint_text {
     }
 }
 
+/// What a choice rests on, in numbers: how many records it counts and how many settlements of each attribute. What
+/// [`Tuning::capture`] records and [`Tuning::stale`] compares.
+///
+/// The two move apart: an attribute's values may be handed over again as filled by the application
+/// ([`crate::schema::SettlementKind::Fill`]) when its meaning changed, or an attribute may pass from people to an import —
+/// the records stay as many, and what that attribute's thresholds rest on is gone.
+///
+/// A number of records alone is one too (`1_000.into()`), its attributes not known: no attribute is judged by it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct Settled {
+    /// The records counted — those settled, less the ones of a batch left uncounted
+    /// ([`crate::replay::Choice::uncounted_batches`]).
+    pub records: usize,
+    /// By attribute, the settlements counted. An attribute not named is not known, which is not the same as 0.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub attributes: BTreeMap<String, usize>,
+}
+
+impl Settled {
+    /// What a choice asked as `choice` counts of `records`, as the replays count it: of each decided attribute that takes
+    /// one value, the settlements of a kind that counts, outside the batches left out, with a value. A record settled
+    /// again counts again.
+    pub fn count<'a>(
+        schema: &Schema,
+        records: impl IntoIterator<Item = &'a Record>,
+        choice: &Choice,
+    ) -> Self {
+        let mut settled = Self::none(schema);
+        for record in records {
+            settled.add(record, choice);
+        }
+        settled
+    }
+
+    /// Nothing settled, every attribute a choice is made for known to have none.
+    pub(crate) fn none(schema: &Schema) -> Self {
+        Self {
+            records: 0,
+            attributes: schema
+                .attributes()
+                .iter()
+                .filter(|a| a.role == AttributeRole::Decided && !a.multiple)
+                .map(|a| (a.name.clone(), 0))
+                .collect(),
+        }
+    }
+
+    /// Counts one record more.
+    pub(crate) fn add(&mut self, record: &Record, choice: &Choice) {
+        let counted = choice.counted();
+        if counted.leaves_out(record) {
+            return;
+        }
+        self.records += 1;
+        for (attribute, count) in &mut self.attributes {
+            if record.values.contains_key(attribute) && weight(record, attribute, counted) > 0.0 {
+                *count += 1;
+            }
+        }
+    }
+}
+
+impl From<usize> for Settled {
+    fn from(records: usize) -> Self {
+        Self {
+            records,
+            attributes: BTreeMap::new(),
+        }
+    }
+}
+
+/// Whether a count moved by a tenth or more since the choice — by at least one while fewer than ten were counted at it.
+fn moved(chosen: usize, now: usize) -> bool {
+    now.abs_diff(chosen) * 10 >= chosen.max(10)
+}
+
 /// One decided attribute's chosen settings, with the promises the replays made for them.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -98,6 +177,11 @@ pub struct AttributeTuning {
     pub coarse_key_promise: Option<f64>,
     /// The precision the coarse level's chosen memory threshold promised for the next classes it offers.
     pub coarse_memory_promise: Option<f64>,
+    /// How many of this attribute's settlements the choice counted ([`Settled::attributes`]); `None` when it was not told,
+    /// as in a tuning written before it was recorded — then the attribute's own count is no reason to choose again. Left
+    /// out of the JSON when `None`.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub settled: Option<usize>,
 }
 
 /// An attribute's tuning as it reads: the fields it has, and the six the versions that carried the experimental
@@ -121,6 +205,7 @@ struct AttributeTuningRead {
     memory_promise: Option<f64>,
     coarse_key_promise: Option<f64>,
     coarse_memory_promise: Option<f64>,
+    settled: Option<usize>,
     first_key_threshold: Option<f64>,
     first_memory_threshold: Option<f64>,
     first_memory_floor: Option<f64>,
@@ -166,6 +251,7 @@ impl TryFrom<AttributeTuningRead> for AttributeTuning {
             memory_promise: read.memory_promise,
             coarse_key_promise: read.coarse_key_promise,
             coarse_memory_promise: read.coarse_memory_promise,
+            settled: read.settled,
         })
     }
 }
@@ -216,6 +302,13 @@ pub enum Stale {
     Choice,
     /// The records the choice counts grew or shrank by a tenth or more since the choice.
     Settled { chosen: usize, now: usize },
+    /// The settlements of `attribute` the choice counts grew or shrank by a tenth or more since the choice, while the
+    /// records did not: its thresholds and promises rest on settlements that are no longer what is counted.
+    AttributeSettled {
+        attribute: String,
+        chosen: usize,
+        now: usize,
+    },
     /// Experimental. Of `attribute`'s last `judged` answers whose rightness came back, only `right` were — under the
     /// target less [`crate::keeper::REALIZED_MARGIN`]. A keeper says it ([`crate::keeper::Keep::watch_realized`]), and
     /// [`crate::keeper::stale_realized`] without one; a tuning alone never does.
@@ -227,9 +320,15 @@ pub enum Stale {
 }
 
 impl Tuning {
-    /// The chosen settings as `schema`'s decided attributes now hold them, chosen on `settled` records as `choice` asked
-    /// and `rule` chose. The promises are left unrecorded; [`Tuning::promise`] records a layer replay's.
-    pub fn capture(schema: &Schema, settled: usize, choice: &Choice, rule: ThresholdRule) -> Self {
+    /// The chosen settings as `schema`'s decided attributes now hold them, chosen on `settled` ([`Settled::count`], or a
+    /// number of records alone) as `choice` asked and `rule` chose. The promises are left unrecorded; [`Tuning::promise`] records a layer replay's.
+    pub fn capture(
+        schema: &Schema,
+        settled: impl Into<Settled>,
+        choice: &Choice,
+        rule: ThresholdRule,
+    ) -> Self {
+        let settled = settled.into();
         let attributes = schema
             .attributes()
             .iter()
@@ -249,6 +348,7 @@ impl Tuning {
                 memory_promise: None,
                 coarse_key_promise: None,
                 coarse_memory_promise: None,
+                settled: settled.attributes.get(&a.name).copied(),
             })
             .collect();
         Self {
@@ -256,7 +356,7 @@ impl Tuning {
             scale: SCALE,
             schema: fingerprint(schema),
             choice: choice_fingerprint(choice, rule),
-            settled,
+            settled: settled.records,
             target_precision: choice.target_precision,
             attributes,
         }
@@ -344,10 +444,14 @@ impl Tuning {
         Schema::new(schema.name(), attributes)
     }
 
-    /// Why the tuning no longer stands for `schema` with `settled` records, or `None` while it does: another crate
+    /// Why the tuning no longer stands for `schema` with `settled` now ([`Settled::count`]), or `None` while it does: another crate
     /// version, a changed setting the choice rests on, what the choice would be asked with now (`choice` and `rule`)
-    /// differing from what it was asked with, or a change in the settled records of a tenth or more — at least one
-    /// record while fewer than ten were settled at the choice. They are told in that order.
+    /// differing from what it was asked with, a change in the settled records of a tenth or more — at least one
+    /// record while fewer than ten were settled at the choice — or the same change in one attribute's counted settlements
+    /// ([`Stale::AttributeSettled`]), unless they were and are fewer than [`Choice::minimum_answered`], when no threshold
+    /// could rest on them. They are told in that order, the attributes in the schema's. An attribute whose
+    /// count either side does not know — a tuning written before it was recorded, a number of records alone — is not
+    /// judged by it.
     ///
     /// The settings on the schema are compared (its fingerprint), and so are the settings the choice is asked with
     /// ([`choice_fingerprint`]): the target precision, the fewest answers, which settlements count, which batches are
@@ -356,10 +460,11 @@ impl Tuning {
     pub fn stale(
         &self,
         schema: &Schema,
-        settled: usize,
+        settled: impl Into<Settled>,
         choice: &Choice,
         rule: ThresholdRule,
     ) -> Option<Stale> {
+        let settled = settled.into();
         if self.version != VERSION {
             return Some(Stale::Version {
                 chosen: self.version.clone(),
@@ -374,9 +479,22 @@ impl Tuning {
             return Some(Stale::Choice);
         }
 
-        (settled.abs_diff(self.settled) * 10 >= self.settled.max(10)).then_some(Stale::Settled {
-            chosen: self.settled,
-            now: settled,
+        if moved(self.settled, settled.records) {
+            return Some(Stale::Settled {
+                chosen: self.settled,
+                now: settled.records,
+            });
+        }
+
+        self.attributes.iter().find_map(|a| {
+            let (chosen, now) = (a.settled?, *settled.attributes.get(&a.attribute)?);
+            // Too few for a threshold to rest on, then and now: choosing again could choose nothing.
+            let could_choose = chosen.max(now) >= choice.minimum_answered;
+            (could_choose && moved(chosen, now)).then(|| Stale::AttributeSettled {
+                attribute: a.attribute.clone(),
+                chosen,
+                now,
+            })
         })
     }
 

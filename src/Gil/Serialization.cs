@@ -24,6 +24,7 @@ internal sealed record SchemaForm(string Name, IReadOnlyList<AttributeDefinition
 [JsonSerializable(typeof(KeyFieldsChoice))]
 [JsonSerializable(typeof(IReadOnlyDictionary<string, double>))]
 [JsonSerializable(typeof(LayerThresholds))]
+[JsonSerializable(typeof(SettledCounts))]
 [JsonSerializable(typeof(Tuning))]
 [JsonSerializable(typeof(KeeperChoice))]
 [JsonSerializable(typeof(Stale))]

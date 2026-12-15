@@ -35,7 +35,7 @@ use crate::replay::{
     coarse_layers, layers,
 };
 use crate::schema::{AttributeRole, Record, Schema, SettlementKind};
-use crate::tuning::{Stale, Tuning};
+use crate::tuning::{Settled, Stale, Tuning};
 
 /// What a keeper chooses thresholds for — [`Choice`] with the kinds owned, and the rule.
 #[derive(Clone, Debug, PartialEq)]
@@ -318,8 +318,9 @@ pub struct Keeper {
     keep: Keep,
     threads: Option<usize>,
     records: Vec<Record>,
-    /// How many of `records` the choice counts — the ones outside [`Keep::uncounted_batches`]. What staleness is counted on.
-    counted: usize,
+    /// What the choice counts of `records`: the ones outside [`Keep::uncounted_batches`], and the settlements of each
+    /// attribute among them. What staleness is counted on.
+    counted: Settled,
     /// The indexes of `records` in settlement order — the order the replays go through them — and the first place in it
     /// where a record has come in or gone out since the replays last went through, `usize::MAX` for none.
     order: Vec<usize>,
@@ -348,13 +349,14 @@ impl Keeper {
     /// When `keep` asks for a target outside (0, 1] or fewer than one answer.
     pub fn new(schema: Schema, keep: Keep) -> Self {
         keep.choice().check();
-        let tuning = Tuning::capture(&schema, 0, &keep.choice(), keep.rule);
+        let counted = Settled::none(&schema);
+        let tuning = Tuning::capture(&schema, counted.clone(), &keep.choice(), keep.rule);
         let mut keeper = Self {
             schema,
             keep,
             threads: None,
             records: Vec::new(),
-            counted: 0,
+            counted,
             order: Vec::new(),
             changed: usize::MAX,
             checkpointing: false,
@@ -418,7 +420,7 @@ impl Keeper {
     /// How many of [`Keeper::settled`] the choice counts — those outside [`Keep::uncounted_batches`] — and what staleness
     /// is counted on: records the thresholds and promises do not rest on do not make them stale.
     pub fn counted(&self) -> usize {
-        self.counted
+        self.counted.records
     }
 
     /// Whether the thresholds and promises rest on `record`: not when it is of a batch left uncounted.
@@ -434,7 +436,10 @@ impl Keeper {
     pub fn settle(&mut self, decider: &mut Decider, records: &[Record]) {
         decider.rebuild(&self.schema, records);
         let from = self.records.len();
-        self.counted += records.iter().filter(|r| self.counts(r)).count();
+        let choice = self.keep.choice();
+        for record in records {
+            self.counted.add(record, &choice);
+        }
         self.records.extend(records.iter().map(kept));
         self.put_in_order(from);
     }
@@ -491,7 +496,7 @@ impl Keeper {
             return;
         };
         self.records.retain(|r| r.id != record);
-        self.counted = self.records.iter().filter(|r| self.counts(r)).count();
+        self.counted = Settled::count(&self.schema, &self.records, &self.keep.choice());
         let records = &self.records;
         self.order = (0..records.len()).collect();
         self.order.sort_by(|&a, &b| {
@@ -511,7 +516,7 @@ impl Keeper {
         }
         self.tuning.stale(
             &self.schema,
-            self.counted,
+            self.counted.clone(),
             &self.keep.choice(),
             self.keep.rule,
         )
@@ -608,8 +613,12 @@ impl Keeper {
             }
         }
 
-        let mut tuning =
-            Tuning::capture(&schema, self.counted, &self.keep.choice(), self.keep.rule);
+        let mut tuning = Tuning::capture(
+            &schema,
+            self.counted.clone(),
+            &self.keep.choice(),
+            self.keep.rule,
+        );
         for (attribute, thresholds) in &chosen {
             tuning.promise(attribute, thresholds);
         }
@@ -1102,6 +1111,53 @@ mod tests {
                 now: 110
             })
         );
+    }
+
+    #[test]
+    fn an_attribute_settled_more_while_the_records_are_as_many_is_stale() {
+        let mut records = settled(100);
+        for record in &mut records[..40] {
+            record
+                .settlements
+                .insert("queue".into(), SettlementKind::Fill);
+        }
+        let keep = Keep {
+            counting: Some(vec![SettlementKind::Enter, SettlementKind::Check]),
+            ..Keep::new(0.8)
+        };
+        for record in &mut records[40..] {
+            record
+                .settlements
+                .insert("queue".into(), SettlementKind::Enter);
+        }
+        let mut keeper = Keeper::new(schema(), keep);
+        let mut decider = decider();
+        keeper.settle(&mut decider, &records);
+        keeper.rechoose();
+        assert_eq!(keeper.stale(), None);
+        // Records that settle `queue` as filled go, and as many that a person settled come in.
+        let swapped: Vec<Record> = records[..6]
+            .iter()
+            .map(|r| {
+                keeper.remove(&mut decider, &r.id);
+                let mut again = r.clone();
+                again
+                    .settlements
+                    .insert("queue".into(), SettlementKind::Enter);
+                again
+            })
+            .collect();
+        keeper.settle(&mut decider, &swapped);
+        assert_eq!(
+            keeper.stale(),
+            Some(Stale::AttributeSettled {
+                attribute: "queue".into(),
+                chosen: 60,
+                now: 66
+            })
+        );
+        keeper.rechoose();
+        assert_eq!(keeper.stale(), None);
     }
 
     #[test]

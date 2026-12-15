@@ -153,7 +153,19 @@ fn the_selections_fixture_is_up_to_date() {
         "rule": "pooled",
     });
     let asked_text = asked.to_string();
-    let captured = result(unsafe { gil_tuning_capture(schema, CHOSEN, s(&asked_text), &mut len) });
+    let counted = result(unsafe { gil_settled_count(schema, settled, s(&asked_text), &mut len) });
+    assert_eq!(counted["records"], json!(CHOSEN));
+    // What the choice counts of one attribute gone, the records as many.
+    let mut emptied = counted.clone();
+    emptied["attributes"]["team"] = json!(0);
+    let counts = |records: usize| {
+        let mut counts = counted.clone();
+        counts["records"] = json!(records);
+        counts.to_string()
+    };
+    let captured = result(unsafe {
+        gil_tuning_capture(schema, s(&counted.to_string()), s(&asked_text), &mut len)
+    });
     let thresholds = calls[0]["result"]["thresholds"].to_string();
     let promised = result(unsafe {
         gil_tuning_promise(
@@ -181,7 +193,7 @@ fn the_selections_fixture_is_up_to_date() {
         gil_tuning_stale(
             s(&promised.to_string()),
             schema,
-            CHOSEN * 11 / 10,
+            s(&counts(CHOSEN * 11 / 10)),
             s(&asked_text),
             &mut len,
         )
@@ -197,15 +209,29 @@ fn the_selections_fixture_is_up_to_date() {
         gil_tuning_stale(
             s(&promised.to_string()),
             schema,
-            CHOSEN,
+            s(&counts(CHOSEN)),
             s(&asked_other.to_string()),
             &mut len,
         )
     });
+    let stale_attribute = result(unsafe {
+        gil_tuning_stale(
+            s(&promised.to_string()),
+            schema,
+            s(&emptied.to_string()),
+            s(&asked_text),
+            &mut len,
+        )
+    });
+    assert_eq!(
+        stale_attribute["attribute_settled"]["attribute"],
+        json!("team")
+    );
     calls.push(json!({
         "call": "tuning",
         "attribute": "team",
         "settled": CHOSEN,
+        "counted": counted,
         "options": asked,
         "captured": versionless(captured),
         "promised": versionless(promised),
@@ -215,6 +241,7 @@ fn the_selections_fixture_is_up_to_date() {
         "stale": stale,
         "options_other": asked_other,
         "stale_other": stale_other,
+        "stale_attribute": stale_attribute,
     }));
 
     // Records of every shape: accepted, corrected, checked, entered with no answer, turned down with the answer in

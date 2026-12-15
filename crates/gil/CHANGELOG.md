@@ -4,6 +4,38 @@ The Rust crate (crates.io) and the Python package (PyPI), both published as `iyu
 Versions follow `0.x`: a minor release may change the public API, and each such change is listed under **Breaking**
 with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the repository's root `CHANGELOG.md`.
 
+## Unreleased
+
+### Breaking
+
+- **`tuning::AttributeTuning` gains `settled`, and `tuning::Stale` a reason, `AttributeSettled`** (see Added). **To
+  migrate**: end an `AttributeTuning` literal with `..Default::default()`, and where you match every reason treat the new
+  one as `Settled` — choose again.
+- **The C ABI is version 10.** `gil_tuning_capture` and `gil_tuning_stale` take `settled` as JSON,
+  `{"records": n, "attributes": {"<attribute>": n}}` (`attributes` may be left out), in place of a number;
+  `gil_settled_count` gives it.
+
+### Added
+
+- **A tuning is stale when one attribute's own settlements moved by a tenth.** Only the number of records was compared,
+  so when an attribute's values were handed over again as `Fill` because its meaning changed, or the attribute passed
+  from people to an import, its thresholds stood on settlements no longer counted while the records stayed as many.
+  `tuning::Settled::count(&schema, &records, &choice)` counts the records and each attribute's settlements as the
+  replays do; `Tuning::capture` and `Tuning::stale` take it, `AttributeTuning::settled` keeps the attribute's count, and
+  the reason is `Stale::AttributeSettled { attribute, chosen, now }`. An attribute with fewer settlements than
+  `minimum_answered`, at the choice and now, is not judged: no threshold could rest on them. A `Keeper` counts them
+  itself, so one with sparsely settled attributes chooses again more often than before. A number of records
+  still goes in place of the counts, and then — as for a tuning written before this — no attribute is judged apart.
+  Python: `count_settled`, and `capture_tuning` and `tuning_stale` take it or the number.
+
+### Notes for a host that may roll back
+
+- **JSON written with what a version adds does not read in the version before.** A tuning that holds an attribute's
+  `settled` is refused by 0.17.0 and before as an unknown field; captured with a number of records alone it has none and
+  reads there. Likewise (since 0.17.0) a settled record whose settlement is `Picked` is refused by 0.16.0 and before as an
+  unknown kind, while records without one read in both directions. Before rolling back, drop the tuning and choose again,
+  and take those records out or write their kind anew.
+
 ## 0.17.0
 
 ### Breaking

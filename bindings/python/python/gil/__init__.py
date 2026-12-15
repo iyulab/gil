@@ -26,7 +26,7 @@ import re
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Literal, Required, TypedDict, cast
+from typing import Any, Literal, NotRequired, Required, TypedDict, cast
 
 from gil._gil import AskPlanner as _AskPlanner
 from gil._gil import Decider as _Decider
@@ -47,6 +47,7 @@ from gil._gil import (
     select_key_fields_json,
     select_layers_json,
     select_score_threshold_json,
+    settled_count_json,
     stale_realized_json,
     tuning_apply_json,
     tuning_capture_json,
@@ -93,6 +94,7 @@ __all__ = [
     "apply_tuning",
     "capture_tuning",
     "coarse_promise_of",
+    "count_settled",
     "promise_of",
     "read_records",
     "record_coarse_promise",
@@ -1120,17 +1122,53 @@ class Keeper:
         return self.state()["tuning"]
 
 
+class Settled(TypedDict):
+    """What a choice rests on, in numbers: how many ``records`` it counts and how many settlements of each attribute
+    (``attributes``; one not named is not known, which is not the same as 0)."""
+
+    records: int
+    attributes: NotRequired[dict[str, int]]
+
+
+def count_settled(
+    schema: Schema,
+    records: Records,
+    counting: Iterable[str] | None = None,
+    uncounted_batches: Iterable[str] | None = None,
+) -> Settled:
+    """What a choice asked with ``counting`` and ``uncounted_batches`` (as for :func:`select_layers`) counts of
+    ``records``, as the replays count it: the records outside the batches left out and, of each decided attribute that
+    takes one value, the settlements of a kind that counts. Give it to :func:`capture_tuning` and :func:`tuning_stale`:
+    an attribute whose settlements changed while the records stayed as many — its values handed over again as ``Fill``
+    when its meaning changed, or the attribute passed from people to an import — is then a reason to choose again."""
+    return cast(
+        Settled,
+        json.loads(
+            settled_count_json(
+                _schema_json(schema),
+                records,
+                None if counting is None else list(counting),
+                None if uncounted_batches is None else list(uncounted_batches),
+            )
+        ),
+    )
+
+
+def _settled_json(settled: int | Settled) -> str:
+    return json.dumps({"records": settled} if isinstance(settled, int) else settled)
+
+
 def capture_tuning(
     schema: Schema,
-    settled: int,
+    settled: int | Settled,
     target_precision: float,
     minimum_answered: int = 10,
     counting: Iterable[str] | None = None,
     rule: Literal["every_band", "pooled"] = "every_band",
     uncounted_batches: Iterable[str] | None = None,
 ) -> dict[str, Any]:
-    """The chosen settings of ``schema``'s decided attributes as they now stand, chosen when ``settled`` records — the
-    number of them, ``len(records)`` — had been settled, for ``target_precision``: the core's ``Tuning``. Add each layer
+    """The chosen settings of ``schema``'s decided attributes as they now stand, chosen on ``settled`` —
+    :func:`count_settled` of the records, or their number alone, ``len(records)``, which judges no attribute apart — for ``target_precision``: the core's ``Tuning``. Add each layer
     replay's promises with :func:`record_promise`. Give ``minimum_answered``, ``counting``, ``rule`` and
     ``uncounted_batches`` as the replays that chose the thresholds were given them (:func:`select_layers`): the tuning
     records what the choice was asked with, and :func:`tuning_stale` says when it no longer is. Its ``"schema"`` and
@@ -1140,7 +1178,7 @@ def capture_tuning(
         json.loads(
             tuning_capture_json(
                 _schema_json(schema),
-                settled,
+                _settled_json(settled),
                 target_precision,
                 minimum_answered,
                 None if counting is None else list(counting),
@@ -1219,22 +1257,24 @@ def apply_tuning(tuning: dict[str, Any], schema: Schema) -> Schema:
 def tuning_stale(
     tuning: dict[str, Any],
     schema: Schema,
-    settled: int,
+    settled: int | Settled,
     target_precision: float,
     minimum_answered: int = 10,
     counting: Iterable[str] | None = None,
     rule: Literal["every_band", "pooled"] = "every_band",
     uncounted_batches: Iterable[str] | None = None,
 ) -> dict[str, Any] | str | None:
-    """Why the tuning no longer stands for ``schema`` now that ``settled`` records (the number of them) are settled, were it
+    """Why the tuning no longer stands for ``schema`` now that ``settled`` (:func:`count_settled`, or the
+    number of records alone) is settled, were it
     chosen now for ``target_precision``, ``minimum_answered``, ``counting``, ``rule`` and ``uncounted_batches`` (as for
     :func:`capture_tuning`) — ``{"version": {"chosen": ...}}``, ``"schema"``, ``"choice"`` (what it was asked with
-    changed, or the tuning did not record it) or ``{"settled": {"chosen": ..., "now": ...}}`` — or ``None`` while it
-    does. A tuning chosen on records kept elsewhere is asked with :func:`tuning_stale_carried` instead."""
+    changed, or the tuning did not record it), ``{"settled": {"chosen": ..., "now": ...}}`` (the records grew or shrank by
+    a tenth) or ``{"attribute_settled": {"attribute": ..., "chosen": ..., "now": ...}}`` (one attribute's counted
+    settlements did; judged only where both the tuning and ``settled`` know them) — or ``None`` while it does. A tuning chosen on records kept elsewhere is asked with :func:`tuning_stale_carried` instead."""
     text = tuning_stale_json(
         json.dumps(tuning),
         _schema_json(schema),
-        settled,
+        _settled_json(settled),
         target_precision,
         minimum_answered,
         None if counting is None else list(counting),

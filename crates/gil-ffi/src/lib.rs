@@ -39,7 +39,7 @@ use gil::replay::{
     select_score_threshold,
 };
 use gil::schema::{AttributePolicy, InView, Record, Schema, Settlement, SettlementKind};
-use gil::tuning::Tuning;
+use gil::tuning::{Settled, Tuning};
 use gil::usage::usage;
 use iyulab_ffi_support::{
     BUFFER_TOO_SMALL, Failure, Utf8, argument, call, hand_out, handle, handle_mut, input, release,
@@ -63,7 +63,7 @@ pub const GIL_BROKEN: i32 = iyulab_ffi_support::BROKEN;
 
 /// The version of this interface — its functions, structures and statuses. It changes whenever a binding built for one
 /// version would misread the library of another.
-pub const GIL_ABI_VERSION: u32 = 9;
+pub const GIL_ABI_VERSION: u32 = 10;
 
 /// [`GilCandidate::source`]: no layer.
 pub const GIL_SOURCE_NONE: u8 = 0;
@@ -1382,17 +1382,53 @@ unsafe fn tuning(json: GilStr) -> Result<Tuning, Failure> {
     serde_json::from_str(json).map_err(|e| input(format!("a tuning does not read: {e}")))
 }
 
-/// Keeps as the result the chosen settings of the schema's decided attributes, chosen on `settled` records as `options`
+/// # Safety
+/// As [`iyulab_ffi_support::text`].
+unsafe fn read_settled(json: GilStr) -> Result<Settled, Failure> {
+    // SAFETY: forwarded from the caller.
+    let json = unsafe { text(json, "settled") }?;
+    serde_json::from_str(json).map_err(|e| input(format!("the settled counts do not read: {e}")))
+}
+
+/// Keeps as the result what a choice asked as `options` (JSON, as for `gil_tuning_capture`) counts of `records`:
+/// `{"records": n, "attributes": {"<attribute>": n}}` — what `gil_tuning_capture` and `gil_tuning_stale` take as
+/// `settled`.
+///
+/// # Safety
+/// `schema` and `records` are live handles; `options` is valid for the call; `result_len` points to one writable `usize`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gil_settled_count(
+    schema: *const GilSchema,
+    records: *const GilRecords,
+    options: GilStr,
+    result_len: *mut usize,
+) -> i32 {
+    call(|| {
+        if result_len.is_null() {
+            return Err(argument("result_len is null"));
+        }
+        // SAFETY: forwarded from the caller, for every pointer below.
+        let schema = unsafe { handle(schema, "schema") }?;
+        let records = unsafe { handle(records, "records") }?;
+        let options = unsafe { read_options(options) }?;
+        let counted = Settled::count(&schema.0, &records.0, &options.choice());
+        unsafe { result(&json!(counted), result_len) }
+    })
+}
+
+/// Keeps as the result the chosen settings of the schema's decided attributes, chosen on `settled` (JSON, as
+/// `gil_settled_count` gives it; `attributes` may be left out when only the number of records is known) as `options`
 /// asked (JSON — `target_precision`, `minimum_answered`, `counting`, `uncounted_batches` and `rule`, as for
 /// `gil_select_layers`; the rest are not read) — a tuning, as JSON in the core's `serde` form, its promises unrecorded.
 /// Options out of range are refused as input (`GIL_INVALID_INPUT`).
 ///
 /// # Safety
-/// `schema` is a live handle; `options` is valid for the call; `result_len` points to one writable `usize`.
+/// `schema` is a live handle; `settled` and `options` are valid for the call; `result_len` points to one writable
+/// `usize`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gil_tuning_capture(
     schema: *const GilSchema,
-    settled: usize,
+    settled: GilStr,
     options: GilStr,
     result_len: *mut usize,
 ) -> i32 {
@@ -1403,6 +1439,7 @@ pub unsafe extern "C" fn gil_tuning_capture(
         // SAFETY: forwarded from the caller, for every pointer below.
         let schema = unsafe { handle(schema, "schema") }?;
         let options = unsafe { read_options(options) }?;
+        let settled = unsafe { read_settled(settled) }?;
         let tuned = Tuning::capture(&schema.0, settled, &options.choice(), options.rule);
         let value = serde_json::to_value(tuned).expect("a tuning serializes");
         unsafe { result(&value, result_len) }
@@ -1506,17 +1543,17 @@ pub unsafe extern "C" fn gil_tuning_apply(
     })
 }
 
-/// Keeps as the result why the tuning no longer stands for `schema` with `settled` records, were it chosen now as
-/// `options` asks (JSON, as for `gil_tuning_capture`) — JSON in the core's `serde` form — or `null` while it does.
+/// Keeps as the result why the tuning no longer stands for `schema` with `settled` now, were it chosen now as
+/// `options` asks (both JSON, as for `gil_tuning_capture`) — JSON in the core's `serde` form — or `null` while it does.
 ///
 /// # Safety
-/// `tuning_json` and `options` are valid for the call; `schema` is a live handle; `result_len` points to one writable
-/// `usize`.
+/// `tuning_json`, `settled` and `options` are valid for the call; `schema` is a live handle; `result_len` points to one
+/// writable `usize`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gil_tuning_stale(
     tuning_json: GilStr,
     schema: *const GilSchema,
-    settled: usize,
+    settled: GilStr,
     options: GilStr,
     result_len: *mut usize,
 ) -> i32 {
@@ -1527,6 +1564,7 @@ pub unsafe extern "C" fn gil_tuning_stale(
         // SAFETY: forwarded from the caller, for every pointer below.
         let tuned = unsafe { tuning(tuning_json) }?;
         let schema = unsafe { handle(schema, "schema") }?;
+        let settled = unsafe { read_settled(settled) }?;
         let options = unsafe { read_options(options) }?;
         let value =
             serde_json::to_value(tuned.stale(&schema.0, settled, &options.choice(), options.rule))
