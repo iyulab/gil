@@ -14,9 +14,11 @@ __all__ = [
     "Records",
     "__version__",
     "check_schema",
+    "held_decisions_json",
     "schema_with_layers_json",
     "scored_decisions_json",
     "select_coarse_json",
+    "select_held_threshold_json",
     "select_key_concentrations_json",
     "select_key_fields_json",
     "select_layers_json",
@@ -101,6 +103,18 @@ def select_score_threshold_json(
 
 def scored_decisions_json(records: Records, attribute: str) -> str:
     """Experimental. The decisions a judge outside Gil made about the attribute, read from the records, as JSON."""
+
+def select_held_threshold_json(
+    must_catch: list[str],
+    decisions_json: str,
+    target_precision: float,
+    minimum_answered: int,
+    miss_ceiling: float,
+) -> str:
+    """Experimental. The replay a judge's decisions on records held back by a value to catch give, as JSON."""
+
+def held_decisions_json(schema_json: str, attribute: str, records: Records) -> str:
+    """Experimental. The decisions a judge made about the attribute on records held back by a value to catch, as JSON."""
 
 def select_key_concentrations_json(
     schema_json: str, attribute: str, records: Records

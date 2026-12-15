@@ -116,6 +116,9 @@ fn main() {
   as for a memory layer. Admit the judge's answers as trusted at or above the threshold and show the promise beside them. Python: `gil.select_score_threshold`.
   A record can keep the judge's score beside the answer a person saw (`Record::scores`), and `replay::scored_decisions` reads those records into the decisions.
   A system's own records hold no score below the threshold it runs on, so a threshold chosen from them can stay or rise but not go lower: keep the judge's candidate and score on a sample of the cases it gave below the threshold too (settled by a person who saw it, or drawn as checks).
+  Where a value to catch (`Attribute::must_catch`) holds a record back, a judge is asked only with
+  `Attribute::ask_when_caught`, and is trusted at a threshold of its own: `replay::select_held_threshold` keeps the target
+  precision and a ceiling on the values to catch answered as something else.
 - **Keeper** — `keeper::Keeper` keeps the loop as records arrive: `settle` puts them into the decider and into the
   next choice, `stale` says when the choice no longer stands, and `rechoose` replays only the records settled since the
   last choice — the same thresholds as `select_layers` on all of them, and a coarse level's as `select_coarse` with

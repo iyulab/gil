@@ -40,9 +40,11 @@ from gil._gil import (
     Records,
     __version__,
     check_schema,
+    held_decisions_json,
     schema_with_layers_json,
     scored_decisions_json,
     select_coarse_json,
+    select_held_threshold_json,
     select_key_concentrations_json,
     select_key_fields_json,
     select_layers_json,
@@ -73,6 +75,8 @@ __all__ = [
     "Decider",
     "DecisionRecord",
     "ExternalCandidate",
+    "HeldReplay",
+    "JudgedDecision",
     "Keeper",
     "KeeperChoice",
     "KeyFieldsChoice",
@@ -100,11 +104,13 @@ __all__ = [
     "record_coarse_promise",
     "record_promise",
     "records",
+    "held_decisions",
     "scored_decisions",
     "select_coarse",
     "select_key_concentrations",
     "select_key_fields",
     "select_layers",
+    "select_held_threshold",
     "select_score_threshold",
     "stale_realized",
     "tuning_stale",
@@ -572,6 +578,86 @@ def select_score_threshold(
     )
 
 
+class JudgedDecision(TypedDict, total=False):
+    """One decision a judge outside Gil made about a case a person later settled, with the values themselves
+    (experimental).
+
+    As :class:`ScoredDecision`, but with the judge's best ``value`` (left out or ``None`` exactly when ``score`` is) and
+    the ``settled`` one in place of ``right``, so that :func:`select_held_threshold` can tell an answer that missed a value
+    to catch from one that was wrong otherwise.
+    """
+
+    id: Required[str]
+    settled_at: Required[int]
+    score: float | None
+    value: str | None
+    settled: Required[str]
+    weight: float
+
+
+class HeldReplay(TypedDict):
+    """What :func:`select_held_threshold` chose (experimental): the ``chosen`` threshold that keeps the precision and the
+    ceiling on misses (``None`` when either does not stand, or too few answers are left at it), the share of the values to
+    catch ``missed`` at it and the share to promise (``miss_promise``, at most the ceiling), how many independent cases
+    were settled with a value to catch (``effective_to_catch`` — a ceiling of 0.05 takes 52 of them with none missed), the
+    lowest score that holds the ceiling (``miss_threshold``), and the choice for ``precision`` alone."""
+
+    chosen: ThresholdChoice | None
+    missed: float | None
+    miss_promise: float | None
+    effective_to_catch: float
+    miss_threshold: float | None
+    precision: ThresholdReplay
+
+
+def held_decisions(
+    schema: Schema, attribute: str, records: Records
+) -> list[JudgedDecision]:
+    """Experimental. The decisions a judge outside Gil made about ``attribute`` on records held back by a value to catch.
+
+    The records are replayed in settlement order, and each is kept when a value in the attribute's ``must_catch`` had been
+    settled under its keys before it — what ``answer["caught"]`` said then — and the judge's answer is known from it, as
+    :func:`scored_decisions` reads it. Pass the result to :func:`select_held_threshold`.
+    """
+    return cast(
+        list[JudgedDecision],
+        json.loads(held_decisions_json(_schema_json(schema), attribute, records)),
+    )
+
+
+def select_held_threshold(
+    must_catch: Iterable[str],
+    decisions: Iterable[JudgedDecision],
+    target_precision: float = 0.8,
+    minimum_answered: int = 10,
+    *,
+    miss_ceiling: float,
+) -> HeldReplay:
+    """Experimental. Chooses the threshold of a judge outside Gil on records held back by a value to catch.
+
+    The lowest score at which its answers keep ``target_precision`` and miss at most ``miss_ceiling`` of the values in
+    ``must_catch``: a case settled with one of them and answered with a value that is none of them is a miss. Pass the
+    decisions made on such records and no others (:func:`held_decisions` reads them from records). The ceiling is yours
+    to set: how often a person settling the same cases misses is the share to compare it with.
+    """
+    for name, given in (("must_catch", must_catch), ("decisions", decisions)):
+        if isinstance(given, str | bytes | bytearray | Mapping):
+            raise TypeError(f"{name} must be a list, not a {type(given).__name__}")
+    rows = [_decision_row(d, i, judged=True) for i, d in enumerate(decisions)]
+    return cast(
+        HeldReplay,
+        json.loads(
+            select_held_threshold_json(
+                list(must_catch),
+                json.dumps(rows, allow_nan=False),
+                target_precision,
+                minimum_answered,
+                miss_ceiling,
+            )
+        ),
+    )
+
+
 def _plain(value: object) -> object:
     """A numpy scalar (``float32``, ``int64``, ``bool_``) or 0-d array as the Python value it holds; anything else as it is."""
     item = getattr(value, "item", None)
@@ -580,16 +666,19 @@ def _plain(value: object) -> object:
     return value
 
 
-def _decision_row(decision: object, index: int) -> dict[str, object]:
+def _decision_row(
+    decision: object, index: int, judged: bool = False
+) -> dict[str, object]:
     """One decision as plain JSON values, or the error that names it: numpy scalars unwrapped, a score that is not a
     finite number refused with the decision's id (the core refuses it too, but without saying which one)."""
     if not isinstance(decision, Mapping):
         raise TypeError(
-            f"decision {index} must be a ScoredDecision dict, not a {type(decision).__name__}"
+            f"decision {index} must be a {'JudgedDecision' if judged else 'ScoredDecision'} dict, "
+            f"not a {type(decision).__name__}"
         )
     row = {key: _plain(value) for key, value in decision.items()}
     name = repr(row.get("id", index))
-    if row.get("score") is not None and "right" not in row:
+    if not judged and row.get("score") is not None and "right" not in row:
         raise ValueError(
             f"decision {name}: right is missing; say whether the judge's best value was the settled one "
             "(True or False) — leaving it out would count the decision as wrong"
@@ -621,13 +710,19 @@ _DECISION_FIELDS: dict[str, type | tuple[type, ...]] = {
     "settled_at": int,
     "score": (int, float),
     "right": bool,
+    "value": str,
+    "settled": str,
     "weight": (int, float),
 }
 _DECISION_KINDS = {
     "id": "a string",
     "settled_at": "a whole number (ticks, as a record's — only the order matters)",
     "score": "a number",
+    "value": "str",
+    "settled": "str",
     "right": "True or False",
+    "value": "a string",
+    "settled": "a string",
     "weight": "a number",
 }
 
@@ -661,8 +756,10 @@ class Candidate(TypedDict):
 
 class Answer(TypedDict):
     """One attribute's answer: its candidates, whether the first is trusted (``answered``), the layer of the first, the
-    coarse class offered when no layer answered the value, the attribute's policy, and — when neither memory had
-    evidence — the (attribute, value) pairs an external judgement would read.
+    coarse class offered when no layer answered the value, the attribute's policy, whether a value to catch
+    (``must_catch``) settled under the record's keys holds it back (``caught``), and — when neither memory had evidence, or
+    the record is held back and the attribute has ``ask_when_caught`` — the (attribute, value) pairs an external judgement
+    would read.
 
     The candidates are ordered by layer priority, not by score: the values the key and similar-record layers trust come
     first, then what an external judgement offered, then the values those layers do not trust. A score is on its own
@@ -675,6 +772,7 @@ class Answer(TypedDict):
     source: str | None
     coarse: Candidate | None
     policy: str
+    caught: bool
     needs_external: list[tuple[str, str]] | None
 
 

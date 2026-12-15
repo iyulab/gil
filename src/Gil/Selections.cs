@@ -144,6 +144,42 @@ public sealed record ThresholdChoice(
 [Experimental(Stability.ScoreThreshold, UrlFormat = Stability.Url)]
 public sealed record ScoredDecision(string Id, DateTimeOffset SettledAt, double? Score, bool Right = false, double Weight = 1.0);
 
+/// <summary>Experimental. One decision a judge outside Gil made about a case a person later settled, with the values
+/// themselves, so that <see cref="Replay.SelectHeldThreshold"/> can tell an answer that missed a value to catch from one
+/// that was wrong otherwise.</summary>
+/// <param name="Id">Names the case; decisions settled at the same instant are taken in the scalar order of their ids.</param>
+/// <param name="SettledAt">When the case was settled; decisions are replayed in this order.</param>
+/// <param name="Score">How sure the judge was of its value, on its own scale, higher meaning surer; null when it gave
+/// none.</param>
+/// <param name="Value">The judge's best value; null exactly when <paramref name="Score"/> is.</param>
+/// <param name="Settled">The value the case was settled with.</param>
+/// <param name="Weight">How many decisions this one counts as, as <see cref="ScoredDecision.Weight"/>.</param>
+[Experimental(Stability.HeldJudge, UrlFormat = Stability.Url)]
+public sealed record JudgedDecision(
+    string Id, DateTimeOffset SettledAt, double? Score, string? Value, string Settled, double Weight = 1.0);
+
+/// <summary>Experimental. The threshold <see cref="Replay.SelectHeldThreshold"/> chose, and what each of its two conditions
+/// said alone.</summary>
+/// <param name="Chosen">The threshold that keeps both, with its precision, answer rate and promise; null when either does
+/// not stand, or too few answers are left at it.</param>
+/// <param name="Missed">Of the cases settled with a value to catch, answered or not, the share the answers at
+/// <paramref name="Chosen"/> gave another value.</param>
+/// <param name="MissPromise">The share of missed values to promise beside <paramref name="Chosen"/>: the upper end of the
+/// interval around <paramref name="Missed"/>, at most the ceiling.</param>
+/// <param name="EffectiveToCatch">How many independent cases were settled with a value to catch. With none missed, a
+/// ceiling of 0.05 still takes 52 of them.</param>
+/// <param name="MissThreshold">The lowest score down to which the share missed is held under the ceiling; null when no
+/// score does.</param>
+/// <param name="Precision">The choice for precision alone, as <see cref="Replay.SelectScoreThreshold"/> gives it.</param>
+[Experimental(Stability.HeldJudge, UrlFormat = Stability.Url)]
+public sealed record HeldReplay(
+    ThresholdChoice? Chosen,
+    double? Missed,
+    double? MissPromise,
+    double EffectiveToCatch,
+    double? MissThreshold,
+    ThresholdReplay Precision);
+
 /// <summary>How the key layer did under one key: the lookups whose best value this key backed most strongly, and how the
 /// chosen threshold treated them.</summary>
 /// <param name="Key">The key, as an answer's evidence names it — <c>attribute: value</c>.</param>

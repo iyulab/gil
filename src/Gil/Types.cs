@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace Gil;
@@ -83,7 +84,12 @@ public sealed record PartialAnswer(
     bool Answered,
     bool NeedsExternal,
     IReadOnlyList<Candidate> Candidates,
-    Candidate? Coarse);
+    Candidate? Coarse)
+{
+    /// <summary>Experimental (<c>GIL0017</c>). As <see cref="Answer.Caught"/>.</summary>
+    [Experimental(Stability.HeldJudge, UrlFormat = Stability.Url)]
+    public bool Caught { get; init; }
+}
 
 /// <summary>A value an external judgement ranked: its probability on the judgement's own scale and whether it trusts
 /// it.</summary>

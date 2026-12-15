@@ -499,6 +499,7 @@ fn an_answer_reads_back_with_its_evidence() {
         source: Source::KeyMemory,
         coarse: None,
         policy: AttributePolicy::ConfirmRequired,
+        caught: false,
         needs_external: Some(vec![("summary".into(), "vpn drops".into())]),
     };
     let (written, read) = round_trip(&answer);

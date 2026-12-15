@@ -113,6 +113,58 @@ public static class Replay
         }
     }
 
+    /// <summary>Experimental. The threshold of a judge outside Gil on records held back because a value the attribute must
+    /// not miss was settled under their keys (<see cref="Answer.Caught"/>): the lowest score at which its answers keep
+    /// <see cref="SelectionOptions.TargetPrecision"/> and miss at most <paramref name="missCeiling"/> of the values in
+    /// <paramref name="mustCatch"/>. A case settled with one of them and answered with a value that is none of them is a
+    /// miss. Pass the decisions made on such records and no others (<see cref="HeldDecisions"/> reads them). The ceiling is
+    /// yours to set: how often a person settling the same cases misses is the share to compare it with.</summary>
+    /// <exception cref="ArgumentException">The options or the ceiling are out of range, no value to catch is named, or a
+    /// decision has a score without a value (or a value without a score), a score that is not finite or a weight that is
+    /// not positive.</exception>
+    [Experimental(Stability.HeldJudge, UrlFormat = Stability.Url)]
+    public static unsafe HeldReplay SelectHeldThreshold(
+        IReadOnlyList<string> mustCatch, IReadOnlyList<JudgedDecision> decisions, SelectionOptions options, double missCeiling)
+    {
+        ArgumentNullException.ThrowIfNull(mustCatch);
+        ArgumentNullException.ThrowIfNull(decisions);
+        ArgumentNullException.ThrowIfNull(options);
+        var values = new Utf8(JsonSerializer.Serialize(mustCatch, CoreJson.Default.IReadOnlyListString));
+        var list = new Utf8(JsonSerializer.Serialize(decisions, CoreJson.Default.IReadOnlyListJudgedDecision));
+        var json = new Utf8(Options(options));
+        nuint length;
+        fixed (byte* v = &values.Pin())
+        fixed (byte* d = &list.Pin())
+        fixed (byte* o = &json.Pin())
+        {
+            return Read(
+                Native.Result(Native.SelectHeldThreshold(values.At(v), list.At(d), json.At(o), missCeiling, &length)),
+                CoreJson.Default.HeldReplay);
+        }
+    }
+
+    /// <summary>Experimental. The decisions a judge outside Gil made about <paramref name="attribute"/> on records held back
+    /// by a value to catch, for <see cref="SelectHeldThreshold"/>: the records are replayed in settlement order, and each is
+    /// kept when a value the attribute must not miss had been settled under its keys before it and the judge's answer is
+    /// known from it, as <see cref="ScoredDecisions"/> reads it.</summary>
+    /// <exception cref="ArgumentException">The attribute is not decided, or names no value to catch.</exception>
+    [Experimental(Stability.HeldJudge, UrlFormat = Stability.Url)]
+    public static unsafe IReadOnlyList<JudgedDecision> HeldDecisions(
+        Schema schema, string attribute, SettledRecords records)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(attribute);
+        ArgumentNullException.ThrowIfNull(records);
+        var name = new Utf8(attribute);
+        nuint length;
+        fixed (byte* a = &name.Pin())
+        {
+            return Read(
+                Native.Result(Native.HeldDecisions(schema.Handle, name.At(a), records.Handle, &length)),
+                CoreJson.Default.IReadOnlyListJudgedDecision);
+        }
+    }
+
     private static T Read<T>(string json, JsonTypeInfo<T> type) =>
         JsonSerializer.Deserialize(json, type)!;
 

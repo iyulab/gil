@@ -34,9 +34,9 @@ use gil::key_memory::KeyMemory;
 use gil::lexical_memory::LexicalMemory;
 use gil::open_record::OpenRecord;
 use gil::replay::{
-    Choice, LayerOptions, LayerThresholds, ScoredDecision, ThresholdRule, scored_decisions,
-    select_coarse_with, select_key_concentrations, select_key_fields, select_layers,
-    select_score_threshold,
+    Choice, JudgedDecision, LayerOptions, LayerThresholds, ScoredDecision, ThresholdRule,
+    held_decisions, scored_decisions, select_coarse_with, select_held_threshold,
+    select_key_concentrations, select_key_fields, select_layers, select_score_threshold,
 };
 use gil::schema::{AttributePolicy, InView, Record, Schema, Settlement, SettlementKind};
 use gil::tuning::{Settled, Tuning};
@@ -244,7 +244,8 @@ pub struct GilCandidate {
 }
 
 /// A flat answer for one attribute: the layer of its first candidate, how it is offered (`GIL_POLICY_…`), whether it
-/// wants an external judgement (the pairs to read are in the JSON answer), whether the attribute is answered (its first
+/// wants an external judgement (the pairs to read are in the JSON answer), whether a value to catch held the record back,
+/// whether the attribute is answered (its first
 /// candidate trusted), the coarse class offered instead when there is one, and how many candidates and value bytes the
 /// answer holds — written even when the caller's buffers are too small, so that it knows what to give.
 #[repr(C)]
@@ -253,6 +254,7 @@ pub struct GilAnswer {
     pub source: u8,
     pub policy: u8,
     pub needs_external: bool,
+    pub caught: bool,
     pub answered: bool,
     pub has_coarse: bool,
     pub coarse: GilCandidate,
@@ -904,6 +906,7 @@ pub unsafe extern "C" fn gil_open_record_answer_partial(
             source: source_code(found.source),
             policy: policy_code(found.policy),
             needs_external: found.needs_external.is_some(),
+            caught: found.caught,
             answered: found.answered(),
             has_coarse: found.coarse.is_some(),
             coarse: GilCandidate::default(),
@@ -1290,6 +1293,88 @@ pub unsafe extern "C" fn gil_select_score_threshold(
         }
         let replay = select_score_threshold(&decisions, options.choice());
         unsafe { result(&json!(replay), result_len) }
+    })
+}
+
+/// Experimental. Chooses the threshold of a judge outside Gil on records held back by a value to catch, as the core's
+/// `select_held_threshold` does. `must_catch` is a JSON array of the values (at least one); `decisions` a JSON array of
+/// `{"id": …, "settled_at": …, "score": …, "value": …, "settled": …, "weight": …}` — `score` and `value` left out or
+/// `null` together when the judge gave no candidate, `weight` 1 when left out; `options` as `gil_select_score_threshold`
+/// takes; `miss_ceiling` lies between 0 and 1. Keeps as the result `{"chosen": …, "missed": …, "miss_promise": …,
+/// "effective_to_catch": …, "miss_threshold": …, "precision": …}`. What the core would refuse is refused as input
+/// (`GIL_INVALID_INPUT`).
+///
+/// # Safety
+/// The texts are valid for the call; `result_len` points to one writable `usize`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gil_select_held_threshold(
+    must_catch: GilStr,
+    decisions: GilStr,
+    options: GilStr,
+    miss_ceiling: f64,
+    result_len: *mut usize,
+) -> i32 {
+    call(|| {
+        if result_len.is_null() {
+            return Err(argument("result_len is null"));
+        }
+        // SAFETY: forwarded from the caller, for every pointer below.
+        let must_catch = unsafe { text(must_catch, "must_catch") }?;
+        let decisions = unsafe { text(decisions, "decisions") }?;
+        let options = unsafe { read_options(options) }?;
+        let must_catch: Vec<String> = serde_json::from_str(must_catch)
+            .map_err(|e| input(format!("the values to catch do not read: {e}")))?;
+        if must_catch.is_empty() {
+            return Err(input("no value to catch is named"));
+        }
+        if !(miss_ceiling > 0.0 && miss_ceiling < 1.0) {
+            return Err(input(
+                "the ceiling on missed values must lie between 0 and 1",
+            ));
+        }
+        let decisions: Vec<JudgedDecision> = serde_json::from_str(decisions)
+            .map_err(|e| input(format!("the decisions do not read: {e}")))?;
+        for decision in &decisions {
+            decision
+                .validate()
+                .map_err(|m| input(format!("decision '{}': {m}", decision.id)))?;
+        }
+        let replay = select_held_threshold(&must_catch, &decisions, options.choice(), miss_ceiling);
+        unsafe { result(&json!(replay), result_len) }
+    })
+}
+
+/// Experimental. Keeps as the result the decisions a judge outside Gil made about `attribute` on records held back by a
+/// value to catch — `replay::held_decisions` — as a JSON array of `{"id", "settled_at", "score", "value", "settled",
+/// "weight"}`, the decisions `gil_select_held_threshold` takes. An attribute that is not decided or names no value to
+/// catch is refused (`GIL_INVALID_INPUT`).
+///
+/// # Safety
+/// `schema` and `records` are live handles; `attribute` is valid for the call; `result_len` points to one writable
+/// `usize`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gil_held_decisions(
+    schema: *const GilSchema,
+    attribute: GilStr,
+    records: *const GilRecords,
+    result_len: *mut usize,
+) -> i32 {
+    call(|| {
+        if result_len.is_null() {
+            return Err(argument("result_len is null"));
+        }
+        // SAFETY: forwarded from the caller, for every pointer below.
+        let (schema, attribute, records) = unsafe { selection(schema, attribute, records) }?;
+        if schema
+            .attribute(attribute)
+            .must_catch
+            .as_ref()
+            .is_none_or(Vec::is_empty)
+        {
+            return Err(input(format!("'{attribute}' names no value to catch")));
+        }
+        let found = held_decisions(&mut KeyMemory::default(), schema, attribute, records);
+        unsafe { result(&json!(found), result_len) }
     })
 }
 

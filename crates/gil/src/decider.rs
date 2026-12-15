@@ -99,7 +99,13 @@ pub struct Answer {
     /// How the attribute's answers are offered — a host fills on its own only what is not
     /// [`AttributePolicy::ConfirmRequired`].
     pub policy: AttributePolicy,
-    /// Set when neither memory had evidence — no keyed value and no trusted similar record — and nothing is typed: the
+    /// Whether a value the attribute must not miss ([`Attribute::must_catch`]) was settled under the record's keys, so
+    /// that no memory answers it. An external judgement offered here is trusted at a threshold of its own
+    /// ([`crate::replay::select_held_threshold`]).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub caught: bool,
+    /// Set when neither memory had evidence — no keyed value and no trusted similar record — or the record is held back
+    /// ([`Answer::caught`]) and the attribute asks then ([`Attribute::ask_when_caught`]), and nothing is typed: the
     /// (attribute, value) pairs an external judgement would read, in the order they arrived (the schema's order without a
     /// history). The host may ask its model and offer the result with [`Decider::offer_external`]; ignoring it leaves the
     /// answer as it is.
@@ -407,7 +413,9 @@ impl Decider {
     /// The answer for the lookup `q` with an external judgement's ranked values in it — what the host's model made of the
     /// evidence an earlier answer asked for ([`Answer::needs_external`]). The values join the candidates in the same order
     /// a model's always took: after values a memory trusts, before the guesses; values outside the attribute's domain, and
-    /// values of a set already chosen, are left out. A judgement offered where a memory had evidence changes nothing.
+    /// values of a set already chosen, are left out. A judgement offered where a memory had evidence changes nothing — but
+    /// for a record held back by a value to catch, where the attribute asks ([`Attribute::ask_when_caught`]): a trusted value
+    /// answers it, and one not trusted comes after the values settled under its keys.
     ///
     /// # Panics
     /// As [`Decider::answer_one`].
@@ -492,9 +500,10 @@ impl Decider {
 
         // An external judgement only where neither memory had evidence: a value backed by what the record says — even by a
         // key too weak to answer — beats a model's guess. Not while a person is typing: they ask again with every pause.
-        // An attribute with a value to catch has a key's values, so it never asks.
+        // A record held back by a value to catch has a key's values: it asks only where the attribute says so.
+        let held = caught && attribute.ask_when_caught;
         let wants_external =
-            typed.is_none() && keyed.is_empty() && !similar.iter().any(|c| c.trusted);
+            typed.is_none() && (held || (keyed.is_empty() && !similar.iter().any(|c| c.trusted)));
         let chosen: Vec<&String> = if attribute.multiple {
             q.known_sets
                 .get(&attribute.name)
@@ -537,8 +546,9 @@ impl Decider {
         let trusted: Vec<&Candidate> = trusted_keyed.chain(trusted_similar).collect();
         let ordered = trusted
             .into_iter()
-            .chain(offered.iter())
+            .chain(offered.iter().filter(|c| c.trusted || !held))
             .chain(keyed.iter().copied().filter(|c| !c.trusted))
+            .chain(offered.iter().filter(|c| !c.trusted && held))
             .chain(frequent.iter().copied().take(1))
             .chain(similar.iter().filter(|c| !c.trusted))
             .chain(frequent.iter().copied().skip(1));
@@ -632,6 +642,7 @@ impl Decider {
             source,
             coarse,
             policy: attribute.policy,
+            caught,
             needs_external,
         }
     }

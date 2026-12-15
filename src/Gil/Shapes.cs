@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace Gil;
@@ -147,6 +148,14 @@ public sealed record AttributeDefinition(string Name, AttributeRole Role)
     /// <summary>Values it must not miss: the key layer does not answer for a record whose keys have ever had one.
     /// </summary>
     public IReadOnlyList<string>? MustCatch { get; init; }
+
+    /// <summary>Experimental (<c>GIL0017</c>). Whether a record held back by <see cref="MustCatch"/> asks for an external
+    /// judgement (<see cref="Answer.NeedsExternal"/>) and is answered by one that is trusted; false leaves it to a person.
+    /// Trust the judgement there at a threshold chosen on such records alone (<see cref="Replay.SelectHeldThreshold"/>).
+    /// </summary>
+    [Experimental(Stability.HeldJudge, UrlFormat = Stability.Url)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AskWhenCaught { get; init; }
 
     /// <summary>The score the first keyed value that begins with the typed text must reach, for one, two, … characters
     /// typed; null (or a length beyond the list) trusts none.</summary>

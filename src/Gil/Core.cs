@@ -550,7 +550,10 @@ public sealed class OpenRecord : IDisposable
                     head.Answered != 0,
                     head.NeedsExternal != 0,
                     candidates,
-                    head.HasCoarse != 0 ? Read(head.Coarse) : null);
+                    head.HasCoarse != 0 ? Read(head.Coarse) : null)
+                {
+                    Caught = head.Caught != 0,
+                };
             }
         }
     }

@@ -49,6 +49,12 @@ internal static class Stability
     /// </summary>
     public const string UncountedBatches = "GIL0016";
 
+    /// <summary>
+    /// A judge outside Gil where a value to catch holds a record back (package <c>Gil</c>): asking it there, and its
+    /// threshold chosen on such records under a ceiling on the values it misses.
+    /// </summary>
+    public const string HeldJudge = "GIL0017";
+
     /// <summary>Where the stability of each surface is described.</summary>
     public const string Url = "https://github.com/iyulab/gil/blob/main/README.md#stability";
 }

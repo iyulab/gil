@@ -17,6 +17,13 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ### Added
 
+- **A judge outside Gil may answer a record held back by a value to catch** (experimental, `GIL0017`). Once a value in
+  `MustCatch` was settled under a record's key no memory answers it, and no judge was asked either, though only the
+  record's content can tell a mixed key's values apart. With `AttributeDefinition.AskWhenCaught` (off by default) such an
+  answer lists `NeedsExternal`, and a trusted judgement answers it. `Replay.SelectHeldThreshold` chooses the threshold to
+  trust it at from its decisions on held records alone: the target precision, and a ceiling on the share of the values to
+  catch that it gave another value. `Replay.HeldDecisions` reads those decisions from settled records. `Answer.Caught`
+  says, with or without the option, that a value to catch held the record back.
 - **A tuning is stale when one attribute's own settlements moved by a tenth.** Only the number of records was compared,
   so when an attribute's values were handed over again as `Fill` because its meaning changed, or the attribute passed
   from people to an import, its thresholds stood on settlements no longer counted while the records stayed as many.
@@ -31,8 +38,8 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 - **JSON written with what a version adds does not read in the version before.** A tuning that holds an attribute's
   `settled` is refused by 0.35.0 and before as an unknown field; captured with a number of records alone it has none and
   reads there. Likewise (since 0.35.0) a settled record whose settlement is `Picked` is refused by 0.34.0 and before as an
-  unknown kind, while records without one read in both directions. Before rolling back, drop the tuning and choose again,
-  and take those records out or write their kind anew.
+  unknown kind, while records without one read in both directions. A schema that sets `AskWhenCaught` is refused
+  too. Before rolling back, drop the tuning and choose again, and take those records out or write their kind anew.
 
 ## 0.35.0
 

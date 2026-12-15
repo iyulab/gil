@@ -612,6 +612,14 @@ above it — so a threshold chosen from them can stay or rise but never find tha
 To let it go lower, keep the judge's candidate and score on a sample of the cases it gave below the threshold too,
 settled by a person who saw it or drawn as checks (with the probability they were drawn with).
 
+Where a value named in an attribute's `must_catch` was settled under a record's key, no memory answers the record and no
+judge is asked. With `ask_when_caught` on the attribute (experimental) the answer of such a record (`answer["caught"]`)
+lists `needs_external` too, and a trusted judgement answers it. Trust it there at a threshold of its own:
+`gil.select_held_threshold(must_catch, decisions, target_precision, minimum_answered, miss_ceiling=0.05)` takes dicts with
+`id`, `settled_at`, `score`, `value` and `settled`, and gives the lowest score that keeps the precision and misses at most
+that share of the values to catch; `gil.held_decisions(schema, attribute, records)` reads them from saved records. Set the
+ceiling from how often a person settling the same cases misses.
+
 **Status: early.** The API may change within 0.x — each change is listed in
 [CHANGELOG.md](https://github.com/iyulab/gil/blob/main/crates/gil/CHANGELOG.md) with what to do about it.
 

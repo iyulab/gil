@@ -2445,6 +2445,36 @@ pub fn select_score_threshold(decisions: &[ScoredDecision], choice: Choice) -> T
         }
     }
 
+    let (answers, lookup_weight) = score_answers(decisions);
+    fit_recent(
+        &answers,
+        decisions.len(),
+        lookup_weight,
+        decisions.len(),
+        choice.target_precision,
+        choice.minimum_answered,
+    )
+}
+
+/// The choice of a given threshold for a judge's decisions, as [`select_score_threshold`] would describe it.
+fn score_choice(
+    decisions: &[ScoredDecision],
+    threshold: f64,
+    minimum_answered: usize,
+) -> Option<ThresholdChoice> {
+    let (answers, lookup_weight) = score_answers(decisions);
+    at(
+        &answers,
+        decisions.len(),
+        lookup_weight,
+        decisions.len(),
+        threshold,
+        minimum_answered,
+    )
+}
+
+/// A judge's decisions as a layer's answers, in settlement order, and the weight of all that were asked.
+fn score_answers(decisions: &[ScoredDecision]) -> (Vec<Answer>, f64) {
     let mut ordered: Vec<&ScoredDecision> = decisions.iter().collect();
     ordered.sort_by(|a, b| {
         a.settled_at
@@ -2467,15 +2497,7 @@ pub fn select_score_threshold(decisions: &[ScoredDecision], choice: Choice) -> T
             });
         }
     }
-
-    fit_recent(
-        &answers,
-        ordered.len(),
-        lookup_weight,
-        ordered.len(),
-        choice.target_precision,
-        choice.minimum_answered,
-    )
+    (answers, lookup_weight)
 }
 
 /// Experimental. The decisions a judge outside Gil made about `attribute`, read from settled records for
@@ -2501,32 +2523,260 @@ pub fn select_score_threshold(decisions: &[ScoredDecision], choice: Choice) -> T
 pub fn scored_decisions(records: &[Record], attribute: &str) -> Vec<ScoredDecision> {
     records
         .iter()
-        .filter_map(|record| {
-            if record.sources.get(attribute) != Some(&crate::decider::Source::External) {
-                return None;
-            }
-            let score = *record.scores.get(attribute)?;
-            if !score.is_finite() {
-                return None;
-            }
-            let shown = record.suggested.get(attribute)?;
-            let settled = record.values.get(attribute)?;
-            let weight = match record.settlements.get(attribute)? {
-                SettlementKind::Accept | SettlementKind::Correct => 1.0,
-                SettlementKind::Check => record.check_weight(attribute)?,
-                _ => return None,
-            };
-            Some(
-                ScoredDecision::new(
-                    record.id.clone(),
-                    record.settled_at,
-                    Some(score),
-                    shown == settled,
-                )
-                .weighted(weight),
+        .filter_map(|record| judged(record, attribute))
+        .map(|d| {
+            ScoredDecision::new(
+                d.id,
+                d.settled_at,
+                d.score,
+                d.value.as_ref() == Some(&d.settled),
             )
+            .weighted(d.weight)
         })
         .collect()
+}
+
+/// What a judge outside Gil answered for `attribute` of `record` and what was settled, when both are known — the records
+/// [`scored_decisions`] reads.
+fn judged(record: &Record, attribute: &str) -> Option<JudgedDecision> {
+    if record.sources.get(attribute) != Some(&crate::decider::Source::External) {
+        return None;
+    }
+    let score = *record.scores.get(attribute)?;
+    if !score.is_finite() {
+        return None;
+    }
+    let shown = record.suggested.get(attribute)?;
+    let settled = record.values.get(attribute)?;
+    let weight = match record.settlements.get(attribute)? {
+        SettlementKind::Accept | SettlementKind::Correct => 1.0,
+        SettlementKind::Check => record.check_weight(attribute)?,
+        _ => return None,
+    };
+    Some(JudgedDecision {
+        id: record.id.clone(),
+        settled_at: record.settled_at,
+        score: Some(score),
+        value: Some(shown.clone()),
+        settled: settled.clone(),
+        weight,
+    })
+}
+
+/// Experimental. One decision a judge outside Gil made about a case a person later settled, with the values themselves:
+/// which value the judge gave and which was settled, so that [`select_held_threshold`] can tell an answer that missed a
+/// value to catch from one that was wrong otherwise. A judge that gave no candidate has neither `score` nor `value`.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct JudgedDecision {
+    /// Names the case; decisions settled at the same instant are taken in the scalar order of their ids.
+    pub id: String,
+    /// When the case was settled, in the same ticks as [`crate::schema::Record::settled_at`].
+    pub settled_at: i64,
+    /// How sure the judge was of its value, on the judge's own scale, higher meaning surer.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub score: Option<f64>,
+    /// The judge's best value.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub value: Option<String>,
+    /// The value the case was settled with.
+    pub settled: String,
+    /// How many decisions this one counts as, as [`ScoredDecision::weight`].
+    #[cfg_attr(feature = "serde", serde(default = "one_decision"))]
+    pub weight: f64,
+}
+
+impl JudgedDecision {
+    /// Whether the selection can read this decision: why not, when its score is not finite, it has a score without a
+    /// value or a value without a score, or its weight is not positive and finite.
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if self.score.is_some() != self.value.is_some() {
+            return Err("a score and the value it was given to go together");
+        }
+        if !self.score.is_none_or(f64::is_finite) {
+            return Err("a score must be finite");
+        }
+        if !(self.weight > 0.0 && self.weight.is_finite()) {
+            return Err("a weight must be positive and finite");
+        }
+        Ok(())
+    }
+}
+
+/// How many standard errors above the measured share of missed values [`select_held_threshold`] holds under its ceiling —
+/// as [`POOLED_STANDARD_ERRORS`], more than the one a promise of precision is lowered by: a value missed is what the
+/// attribute said must not happen.
+pub const MISS_STANDARD_ERRORS: f64 = 1.645;
+
+/// Experimental. The threshold [`select_held_threshold`] chose, and what each of its two conditions said alone.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
+pub struct HeldReplay {
+    /// The threshold that keeps both — the higher of the two — with its precision, answer rate and promise; `None` when
+    /// either does not stand, or too few answers are left at it.
+    pub chosen: Option<ThresholdChoice>,
+    /// The share of the cases settled with a value to catch that the answers at `chosen` gave another value — among all
+    /// such cases, answered or not.
+    pub missed: Option<f64>,
+    /// The share of missed values to promise beside `chosen`: the upper end of the Wilson score interval of `missed` at
+    /// [`MISS_STANDARD_ERRORS`]. At most the ceiling.
+    pub miss_promise: Option<f64>,
+    /// How many independent cases were settled with a value to catch. With none missed, a ceiling `c` still takes about
+    /// 2.7 ÷ `c` of them: 52 for 0.05.
+    pub effective_to_catch: f64,
+    /// The lowest score down to which the share missed is held under the ceiling; `None` when no score does.
+    pub miss_threshold: Option<f64>,
+    /// The choice for precision alone, as [`select_score_threshold`] gives it.
+    pub precision: ThresholdReplay,
+}
+
+/// Experimental. Chooses the threshold for a judge outside Gil on records held back because a value the attribute must
+/// not miss was settled under their keys ([`crate::schema::Attribute::must_catch`]): the lowest score at which its
+/// answers keep `choice.target_precision`, as [`select_score_threshold`] holds it, *and* miss at most `miss_ceiling` of
+/// the values in `must_catch` — a case settled with one of them and answered with a value that is none of them is a miss.
+/// A judge that is right nine times in ten can still miss most of a value that is rare, so precision alone does not say.
+///
+/// `decisions` are those made on such records and no others ([`held_decisions`] reads them from settled records); a
+/// judge's decisions elsewhere say nothing of it. The judge's answers are admitted as trusted
+/// ([`crate::decider::ExternalCandidate::trusted`]) at or above the chosen threshold where [`crate::decider::Answer::caught`]
+/// is set and the attribute asks ([`crate::schema::Attribute::ask_when_caught`]).
+///
+/// The ceiling is the caller's to set: how often a person settling the same cases misses is the share to compare it with.
+///
+/// # Panics
+/// When `choice` is out of range as for [`select_score_threshold`], `must_catch` is empty, `miss_ceiling` is outside
+/// (0, 1), or a decision is one [`JudgedDecision::validate`] refuses.
+pub fn select_held_threshold(
+    must_catch: &[String],
+    decisions: &[JudgedDecision],
+    choice: Choice,
+    miss_ceiling: f64,
+) -> HeldReplay {
+    assert!(!must_catch.is_empty(), "no value to catch is named");
+    assert!(
+        miss_ceiling > 0.0 && miss_ceiling < 1.0,
+        "the ceiling on missed values must lie between 0 and 1"
+    );
+    for decision in decisions {
+        if let Err(reason) = decision.validate() {
+            panic!("{reason}");
+        }
+    }
+    let scored: Vec<ScoredDecision> = decisions
+        .iter()
+        .map(|d| {
+            ScoredDecision::new(
+                d.id.clone(),
+                d.settled_at,
+                d.score,
+                d.value.as_ref() == Some(&d.settled),
+            )
+            .weighted(d.weight)
+        })
+        .collect();
+    let precision = select_score_threshold(&scored, choice);
+
+    let to_catch: Vec<&JudgedDecision> = decisions
+        .iter()
+        .filter(|d| must_catch.contains(&d.settled))
+        .collect();
+    let (weight, squares) = to_catch.iter().fold((0.0_f64, 0.0_f64), |(w, s), d| {
+        (w + d.weight, s + d.weight * d.weight)
+    });
+    let effective = if weight > 0.0 {
+        weight * weight / squares
+    } else {
+        0.0
+    };
+    let missed_at = |threshold: f64| -> f64 {
+        to_catch
+            .iter()
+            .filter(|d| d.score.is_some_and(|s| s >= threshold))
+            .filter(|d| d.value.as_ref().is_some_and(|v| !must_catch.contains(v)))
+            .map(|d| d.weight)
+            .sum::<f64>()
+            / weight
+    };
+    let promised_at = |threshold: f64| {
+        1.0 - lower_at(1.0 - missed_at(threshold), effective, MISS_STANDARD_ERRORS)
+    };
+
+    // The share missed only grows as the threshold falls, so the scores that keep the ceiling are the highest ones.
+    let mut scores: Vec<f64> = decisions.iter().filter_map(|d| d.score).collect();
+    scores.sort_by(|a, b| b.total_cmp(a));
+    scores.dedup();
+    let kept = if effective > 0.0 {
+        scores.partition_point(|&s| promised_at(s) <= miss_ceiling)
+    } else {
+        0
+    };
+    let miss_threshold = kept.checked_sub(1).map(|last| scores[last]);
+
+    let chosen = match (&precision.chosen, miss_threshold) {
+        (Some(choice), Some(low)) if low <= choice.threshold => Some(choice.clone()),
+        (Some(_), Some(low)) => score_choice(&scored, low, choice.minimum_answered)
+            .filter(|c| c.effective_answered >= choice.minimum_answered as f64),
+        _ => None,
+    };
+    HeldReplay {
+        missed: chosen.as_ref().map(|c| missed_at(c.threshold)),
+        miss_promise: chosen.as_ref().map(|c| promised_at(c.threshold)),
+        chosen,
+        effective_to_catch: effective,
+        miss_threshold,
+        precision,
+    }
+}
+
+/// Experimental. The decisions a judge outside Gil made about `attribute` on records held back by a value to catch, for
+/// [`select_held_threshold`]. The records are replayed in settlement order, and each is kept when a value the attribute
+/// must not miss had been settled under its keys before it — what [`crate::decider::Answer::caught`] said then — and the
+/// judge's answer and its rightness are known from it, as [`scored_decisions`] reads them. `memory` must be empty and
+/// configured as the one in use.
+///
+/// As there, a system running on a threshold keeps no score below it, and a case the judge gave no candidate for leaves
+/// no trace: keep the judge's answer on a sample of the held records settled without it too.
+///
+/// # Panics
+/// When the attribute is not decided, or names no value to catch.
+pub fn held_decisions(
+    memory: &mut KeyMemory,
+    schema: &Schema,
+    attribute: &str,
+    records: &[Record],
+) -> Vec<JudgedDecision> {
+    let definition = schema.attribute(attribute);
+    assert!(
+        definition.role == AttributeRole::Decided,
+        "'{attribute}' is not a decided attribute"
+    );
+    assert!(
+        definition
+            .must_catch
+            .as_ref()
+            .is_some_and(|m| !m.is_empty()),
+        "'{attribute}' names no value to catch"
+    );
+
+    let mut held = Vec::new();
+    for record in &in_settlement_order(records) {
+        if !record.values.contains_key(attribute) {
+            continue;
+        }
+
+        memory.remove(schema.name(), &record.id); // a record settled again is not its own evidence
+        if let Some(decision) = judged(record, attribute) {
+            let before = arrived(schema, record, attribute, &record.values);
+            let before_sets = arrived(schema, record, attribute, &record.sets);
+            if memory.catches(&Lookup::new(schema, attribute, &before).sets(&before_sets)) {
+                held.push(decision);
+            }
+        }
+        memory.put_for(schema, record, attribute);
+    }
+
+    held
 }
 
 #[cfg(test)]

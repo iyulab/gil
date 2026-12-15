@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -16,7 +17,8 @@ namespace Gil;
 /// level.</param>
 /// <param name="Policy">How the attribute's answers are offered — a host fills on its own only what is not
 /// <see cref="AttributePolicy.ConfirmRequired"/>.</param>
-/// <param name="NeedsExternal">Set when neither memory had evidence and nothing is typed: the values an external
+/// <param name="NeedsExternal">Set when neither memory had evidence — or a value to catch holds the record back and the
+/// attribute asks then (<see cref="AttributeDefinition.AskWhenCaught"/>) — and nothing is typed: the values an external
 /// judgement would read, in the order they arrived. The host may ask its judgement and offer the result with
 /// <see cref="OpenRecord.OfferExternal"/>; ignoring it leaves the answer as it is.</param>
 /// <param name="Answered">Whether the first candidate is trusted.</param>
@@ -32,6 +34,12 @@ public sealed record Answer(
     /// <summary>The lookup's decision record, when it was asked for: what the layers found whatever the thresholds, and
     /// what was answered.</summary>
     public DecisionRecord? Decision { get; init; }
+
+    /// <summary>Experimental (<c>GIL0017</c>). Whether a value the attribute must not miss
+    /// (<see cref="AttributeDefinition.MustCatch"/>) was settled under the record's keys, so that no memory answers it. A
+    /// judge is trusted here at a threshold of its own (<see cref="Replay.SelectHeldThreshold"/>).</summary>
+    [Experimental(Stability.HeldJudge, UrlFormat = Stability.Url)]
+    public bool Caught { get; init; }
 }
 
 /// <summary>An attribute's value as an external judgement reads it.</summary>

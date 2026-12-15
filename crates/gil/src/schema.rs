@@ -78,6 +78,16 @@ pub struct Attribute {
     /// Values the attribute must not miss: the key layer does not answer for a record whose keys have ever had one.
     #[cfg_attr(feature = "serde", serde(default))]
     pub must_catch: Option<Vec<String>>,
+    /// Experimental. Whether a record held back by [`Attribute::must_catch`] asks for an external judgement
+    /// ([`crate::decider::Answer::needs_external`]) and is answered by one that is trusted. `false` leaves such a record
+    /// to a person. Trust the judgement there at a threshold chosen on such records alone
+    /// ([`crate::replay::select_held_threshold`]): the one chosen for the records no memory knows says nothing of how
+    /// often it misses the values to catch.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "std::ops::Not::not")
+    )]
+    pub ask_when_caught: bool,
     /// The score the first keyed value that begins with the typed text must reach, for one, two, … characters typed;
     /// `None` (or a length beyond the list) trusts none.
     #[cfg_attr(feature = "serde", serde(default))]
@@ -125,6 +135,8 @@ struct AttributeRead {
     #[serde(default)]
     must_catch: Option<Vec<String>>,
     #[serde(default)]
+    ask_when_caught: bool,
+    #[serde(default)]
     typed_key_thresholds: Option<Vec<Option<f64>>>,
     #[serde(default)]
     policy: AttributePolicy,
@@ -157,6 +169,7 @@ impl TryFrom<AttributeRead> for Attribute {
             candidates: read.candidates,
             candidates_from: read.candidates_from,
             must_catch: read.must_catch,
+            ask_when_caught: read.ask_when_caught,
             typed_key_thresholds: read.typed_key_thresholds,
             policy: read.policy,
         })
@@ -191,6 +204,7 @@ impl Attribute {
             candidates: None,
             candidates_from: None,
             must_catch: None,
+            ask_when_caught: false,
             typed_key_thresholds: None,
             policy: AttributePolicy::Suggest,
         }
@@ -476,6 +490,11 @@ impl Schema {
             if a.must_catch.as_ref().is_some_and(|m| !m.is_empty()) && !decided_one {
                 return Err(format!(
                     "attribute '{n}' names values it must not miss, which only a decided attribute with a single value has"
+                ));
+            }
+            if a.ask_when_caught && a.must_catch.as_ref().is_none_or(Vec::is_empty) {
+                return Err(format!(
+                    "attribute '{n}' asks a judge where a value to catch holds it back, and names no such value"
                 ));
             }
             if a.multiple && a.typed_key_thresholds.is_some() {

@@ -22,6 +22,7 @@ internal static unsafe partial class Native
         public byte Source;
         public byte Policy;
         public byte NeedsExternal;
+        public byte Caught;
         public byte Answered;
         public byte HasCoarse;
         public Candidate Coarse;
@@ -120,6 +121,14 @@ internal static unsafe partial class Native
 
     [LibraryImport(Library, EntryPoint = "gil_scored_decisions")]
     internal static partial int ScoredDecisions(RecordsHandle records, Str attribute, nuint* resultLen);
+
+    [LibraryImport(Library, EntryPoint = "gil_select_held_threshold")]
+    internal static partial int SelectHeldThreshold(
+        Str mustCatch, Str decisions, Str options, double missCeiling, nuint* resultLen);
+
+    [LibraryImport(Library, EntryPoint = "gil_held_decisions")]
+    internal static partial int HeldDecisions(
+        SchemaHandle schema, Str attribute, RecordsHandle records, nuint* resultLen);
 
     [LibraryImport(Library, EntryPoint = "gil_select_key_fields")]
     internal static partial int SelectKeyFields(

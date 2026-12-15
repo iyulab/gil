@@ -14,9 +14,9 @@ use gil::key_memory::KeyMemory;
 use gil::lexical_memory::LexicalMemory;
 use gil::open_record;
 use gil::replay::{
-    Choice, LayerOptions, LayerThresholds, ScoredDecision, ThresholdRule, scored_decisions,
-    select_coarse_with, select_key_concentrations, select_key_fields, select_layers,
-    select_score_threshold,
+    Choice, JudgedDecision, LayerOptions, LayerThresholds, ScoredDecision, ThresholdRule,
+    held_decisions, scored_decisions, select_coarse_with, select_held_threshold,
+    select_key_concentrations, select_key_fields, select_layers, select_score_threshold,
 };
 use gil::schema::{Record, Schema, Settlement, SettlementKind};
 use gil::tuning::{Settled, Tuning};
@@ -281,6 +281,50 @@ fn select_score_threshold_json(
 fn scored_decisions_json(records: &Records, attribute: &str) -> String {
     serde_json::to_string(&scored_decisions(&records.records, attribute))
         .expect("decisions serialize")
+}
+
+/// Experimental. Chooses the threshold of a judge outside Gil on records held back by a value to catch, as
+/// `select_held_threshold` does. `decisions_json` is a JSON array of `{"id", "settled_at", "score", "value", "settled",
+/// "weight"}` (`score` and `value` left out or `null` together; `weight` 1 when left out). Returns the replay as JSON.
+#[pyfunction]
+fn select_held_threshold_json(
+    must_catch: Vec<String>,
+    decisions_json: &str,
+    target_precision: f64,
+    minimum_answered: usize,
+    miss_ceiling: f64,
+) -> PyResult<String> {
+    let decisions: Vec<JudgedDecision> = serde_json::from_str(decisions_json)
+        .map_err(|e| invalid(format!("the decisions do not read: {e}")))?;
+    for decision in &decisions {
+        decision
+            .validate()
+            .map_err(|m| invalid(format!("decision '{}': {m}", decision.id)))?;
+    }
+    let choice = Choice {
+        target_precision,
+        minimum_answered,
+        counting: None,
+        uncounted_batches: &[],
+    };
+    let replay = guarded(|| select_held_threshold(&must_catch, &decisions, choice, miss_ceiling))?;
+    Ok(to_json(&replay))
+}
+
+/// Experimental. The decisions a judge outside Gil made about `attribute` on records held back by a value to catch, as
+/// `held_decisions` reads them, as a JSON array — what `select_held_threshold_json` takes.
+#[pyfunction]
+fn held_decisions_json(schema_json: &str, attribute: &str, records: &Records) -> PyResult<String> {
+    let (schema, _) = selection_input(schema_json, None)?;
+    let found = guarded(|| {
+        held_decisions(
+            &mut KeyMemory::default(),
+            &schema,
+            attribute,
+            &records.records,
+        )
+    })?;
+    Ok(to_json(&found))
 }
 
 /// Chooses, for each attribute that keys the decided attribute, how readily its keys are believed after only a few settlements,
@@ -1118,6 +1162,8 @@ fn _gil(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(select_coarse_json, m)?)?;
     m.add_function(wrap_pyfunction!(select_score_threshold_json, m)?)?;
     m.add_function(wrap_pyfunction!(scored_decisions_json, m)?)?;
+    m.add_function(wrap_pyfunction!(select_held_threshold_json, m)?)?;
+    m.add_function(wrap_pyfunction!(held_decisions_json, m)?)?;
     m.add_function(wrap_pyfunction!(select_key_concentrations_json, m)?)?;
     m.add("RECENT_RECORDS", gil::replay::RECENT_RECORDS)?;
     m.add(

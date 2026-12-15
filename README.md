@@ -102,6 +102,7 @@ type may change shape or be removed in any release without a migration note.
 | `GIL0010` | Watching the realized precision in the decision core: a `Keeper` that says, as a stale reason, when the answers stopped keeping the promise (`SelectionOptions.WatchRealized`, `Stale.Realized`), and the same without a `Keeper` (`Keeper.StaleRealized`) |
 | `GIL0014` | A threshold for a judge outside Gil, chosen from its scores and what people settled (`Replay.SelectScoreThreshold`, `Replay.ScoredDecisions`, `ScoredDecision`, `Record.Scores`) |
 | `GIL0016` | Uncounted batches in the decision core: a selection or a `Keeper` that takes the records of named batches into memory without counting them (`SelectionOptions.UncountedBatches`) |
+| `GIL0017` | A judge outside Gil where a value to catch holds a record back: asking it there, and its threshold under a ceiling on missed values (`AttributeDefinition.AskWhenCaught`, `Answer.Caught`, `Replay.SelectHeldThreshold`, `Replay.HeldDecisions`, `JudgedDecision`, `HeldReplay`) |
 
 Suppress the ids of what you use, in the project file or around the code:
 
@@ -761,6 +762,21 @@ judge's score beside the answer a person saw (`Record.Scores`), and `Replay.Scor
 such records into the decisions. A system's own records hold no score below the threshold it runs on, so a threshold
 chosen from them can stay or rise but not go lower: keep the judge's candidate and score on a sample of the cases it gave
 below the threshold too (settled by a person who saw it, or drawn as checks with their probability).
+
+**A judge where a value to catch holds a record back** (experimental, `GIL0017`). Once a value named in `MustCatch` was
+settled under a record's key, no memory answers that record, and by default no judge is asked either: such records go to a
+person. Where a key's values are mixed, though, only the content of the record tells them apart, and a judge that reads it
+can. Set `AskWhenCaught` on the attribute and a held record's answer (`Answer.Caught`) lists `NeedsExternal` like a record
+no memory knows; a trusted judgement then answers it. Trust it there at a threshold of its own:
+`Replay.SelectHeldThreshold(mustCatch, decisions, options, missCeiling)` takes the judge's decisions on held records — the
+value it gave and the value settled (`JudgedDecision`; `Replay.HeldDecisions` reads them from records that keep the judge's
+score) — and gives the lowest score that keeps both the target precision and the ceiling on misses: of the cases settled
+with a value to catch, the share answered with another value, judged at the upper end of its interval. With none missed, a
+ceiling of 0.05 still takes 52 such cases. `Chosen` is null when either does not stand; leave those records to a person.
+Set the ceiling from how often a person settling the same cases misses — the records do not say. Replaying five public
+record streams with a text classifier as the judge and a ceiling of 0.05, the answers kept it in the three streams where
+more than a handful were given (missing 0.7%, 0% and 0%), answering 79%, 8% and 3% of the held records; in the other two the judge was
+not sure enough to answer. In one of the three, precision alone — 0.97 — would have let 13% of the values to catch through.
 
 **Asking first** (experimental, `GIL0005`). When no layer answers a decided attribute, one more observed value from the
 person — the component a ticket is about, the part a fault was found on — may let one answer, or a class be trusted.
