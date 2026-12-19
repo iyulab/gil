@@ -6,7 +6,7 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup Label="Models">
-    <PackageVersion Include="IronHive.Providers.OpenAI.Compatible" Version="0.84.0" />
+    <PackageVersion Include="IronHive.Providers.OpenAI.Compatible" Version="0.86.0" />
     <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="11.1.0" />
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="11.1.0" />
   </ItemGroup>
