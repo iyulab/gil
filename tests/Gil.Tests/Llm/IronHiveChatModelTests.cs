@@ -139,7 +139,11 @@ public sealed class IronHiveChatModelTests
     [Fact]
     public async Task A_client_error_is_not_retried()
     {
-        var (model, handler) = Model(Respond(HttpStatusCode.BadRequest, "bad"), Respond(HttpStatusCode.OK, Judged));
+        // The 400 names its cause (a JSON body with a `param`): a bare 400 on a request that sets sampling values
+        // is answered once by the provider adapter itself without them, which is not a retry of ours.
+        var (model, handler) = Model(
+            Respond(HttpStatusCode.BadRequest, """{"error":{"message":"'messages' must not be empty.","param":"messages"}}"""),
+            Respond(HttpStatusCode.OK, Judged));
 
         var call = () => model.CompleteAsync(Judge, TestContext.Current.CancellationToken);
 
