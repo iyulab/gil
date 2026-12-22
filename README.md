@@ -30,6 +30,11 @@ person finally settled is kept. It suggests those decided attributes one at a ti
 - **At a precision you choose**: each layer's threshold is chosen by replaying the saved records, so a suggestion it
   trusts carries the precision the replay saw. What falls short is still offered as an untrusted guess.
 
+A promise is about agreement: of the answers trusted, the share that whoever settles the records will settle the same
+way. Where people settle them, that is their judgement. Where a model or a rule settles them, the promise says how often
+the answer matches that model or rule, not how often it is correct or a person would agree; say who settled the records
+wherever you show the number.
+
 What was measured, on a public stream of aircraft maintenance reports: letting the replay choose the attributes that key a
 fault code with several hundred values made the key layer answer it 1.9 times as often as keying it by every attribute, at
 a precision of 0.94 against 0.90; and the code's chapter — its first two characters — was trusted for 42% of the reports

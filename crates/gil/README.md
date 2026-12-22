@@ -101,6 +101,8 @@ fn main() {
   gives an answer the promise of the layer it came from (`coarse_promise_of` a coarse class the promise of its level).
   A promise is the bottom of a Wilson interval at one standard error — about one chance in six that the precision it
   holds is below it (one-sided 84%); `ThresholdRule::Pooled` holds its pair at 1.645, one-sided 95%.
+  Right means settled the same way by whoever settles the records: where a model settles them, the promise is agreement
+  with that model, not correctness and not what a person would say.
 - **Usage** — `usage::usage` counts, over the saved records, what the answers came to. In operations terms: the
   automation rate is `answer_rate()`, the error rate 1 − `realized()`, the acceptance rate `accepted ÷ answered` and the
   override rate `(corrected + rejected) ÷ answered`. Acceptance and overrides are read off answers people saw; put

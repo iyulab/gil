@@ -13,6 +13,11 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
   (GHSA-r5w3-c3gf-w53h). `Gil.Tree` reads a tree without building such nodes, so a tree file did not reach the defect;
   a build that treats audit warnings as errors stopped on the earlier version.
 
+### Documentation
+
+- The README says what a promise is about: agreement with whoever settles the records. Where a model settles them it is
+  agreement with that model, not correctness.
+
 ## 0.36.0
 
 ### Breaking

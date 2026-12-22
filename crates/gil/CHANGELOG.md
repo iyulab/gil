@@ -4,6 +4,13 @@ The Rust crate (crates.io) and the Python package (PyPI), both published as `iyu
 Versions follow `0.x`: a minor release may change the public API, and each such change is listed under **Breaking**
 with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the repository's root `CHANGELOG.md`.
 
+## Unreleased
+
+### Documentation
+
+- The READMEs say what a promise is about: agreement with whoever settles the records. Where a model settles them it is
+  agreement with that model, not correctness.
+
 ## 0.18.0
 
 ### Breaking

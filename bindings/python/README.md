@@ -65,7 +65,9 @@ print(counts["answered"], "answered of", counts["decisions"])
 An answer is `answered` only when its layer trusts it; an unanswered lookup still names a `source` and candidates, but its
 layer promised nothing for it, so read the promise (`gil.promise_of`) for an answer that is `answered` and not otherwise.
 The `promise` is the lower end of an interval over the latest answers, not the precision they measured, so it can sit
-below the `target_precision` you asked for; `promise_answered` says how many answers it rests on.
+below the `target_precision` you asked for; `promise_answered` says how many answers it rests on. Right means settled the
+same way by whoever settles the records: where a model settles them, the promise is agreement with that model, not
+correctness and not what a person would say.
 
 ```python
 import gil
