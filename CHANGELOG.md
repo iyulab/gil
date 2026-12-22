@@ -5,6 +5,14 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 [crates/gil/CHANGELOG.md](crates/gil/CHANGELOG.md), and the review statistics (`iyulab-gil-review` and its .NET binding
 `Gil.Review`) theirs in [crates/gil-review/CHANGELOG.md](crates/gil-review/CHANGELOG.md).
 
+## Unreleased
+
+### Changed
+
+- **`Gil.Tree` depends on YamlDotNet 18.1.2**, which fixes a stack exhaustion in hashing a self-referencing YAML node
+  (GHSA-r5w3-c3gf-w53h). `Gil.Tree` reads a tree without building such nodes, so a tree file did not reach the defect;
+  a build that treats audit warnings as errors stopped on the earlier version.
+
 ## 0.36.0
 
 ### Breaking
