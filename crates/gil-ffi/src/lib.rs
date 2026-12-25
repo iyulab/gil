@@ -1986,6 +1986,31 @@ pub unsafe extern "C" fn gil_stale_realized(
     })
 }
 
+/// Experimental. Keeps as the result how the last answers about `attribute` came back, value by settled value
+/// (`keeper::realized_values`), as a JSON array of
+/// `{"value", "right", "judged", "unjudged", "given_instead"?, "before", "since"}` in value order. An attribute that is not
+/// decided is a contract violation (`GIL_PANIC`).
+///
+/// # Safety
+/// As [`gil_stale_realized`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gil_realized_values(
+    schema: *const GilSchema,
+    attribute: GilStr,
+    records: *const GilRecords,
+    result_len: *mut usize,
+) -> i32 {
+    call(|| {
+        if result_len.is_null() {
+            return Err(argument("result_len is null"));
+        }
+        // SAFETY: forwarded from the caller, for every pointer below.
+        let (schema, attribute, records) = unsafe { selection(schema, attribute, records) }?;
+        let values = gil::keeper::realized_values(schema, attribute, records);
+        unsafe { result(&json!(values), result_len) }
+    })
+}
+
 /// Experimental. Keeps as the result the decisions a judge outside Gil made about `attribute`, read from `records` —
 /// `replay::scored_decisions` — as a JSON array of `{"id", "settled_at", "score", "right", "weight"}`, the decisions
 /// `gil_select_score_threshold` takes. A record is left out when what the judge got right or wrong is not known from it.

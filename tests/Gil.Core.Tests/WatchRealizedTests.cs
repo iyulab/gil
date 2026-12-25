@@ -61,6 +61,33 @@ public sealed class WatchRealizedTests
     }
 
     [Fact]
+    public void ANewValueAnsweredWithAnOldOneShowsByValueWhileTheAverageHolds()
+    {
+        using var schema = Plain();
+        using var records = SettledRecords.FromJsonLines(string.Join('\n', Enumerable.Range(0, 400).Select(i =>
+        {
+            var value = i is >= 200 and < 220 ? "platform" : "network";
+            return JsonSerializer.Serialize(new
+            {
+                id = $"t{i}",
+                settled_at = (i + 1) * 10_000_000L,
+                values = new Dictionary<string, string> { ["component"] = $"c{i % 7}", ["team"] = value },
+                settlements = new Dictionary<string, string> { ["team"] = value == "network" ? "Accept" : "Correct" },
+                suggested = new Dictionary<string, string> { ["team"] = "network" },
+            });
+        })));
+        Keeper.StaleRealized(schema, "team", records, 0.9).Should().BeNull();
+        Keeper.RealizedValues(schema, "team", records).Should().Equal(
+            new RealizedValue("network", 30, 30, 0, 0, 400),
+            new RealizedValue("platform", 0, 20, 0, 200, 200, "network"));
+        using var untold = SettledRecords.FromJsonLines(
+            """{"id":"t0","settled_at":1,"values":{"component":"c0","team":"platform"},"suggested":{"team":"network"}}""");
+        Keeper.RealizedValues(schema, "team", untold).Should().Equal(new RealizedValue("platform", 0, 0, 1, 0, 1));
+        FluentActions.Invoking(() => Keeper.RealizedValues(schema, "component", records))
+            .Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
     public void TheReasonReadsBackAsItWasWritten()
     {
         Stale reason = new Stale.Realized("team", 60, 100);

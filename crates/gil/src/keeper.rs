@@ -24,7 +24,7 @@
 //! with the host. Nothing is stored outside the process: a keeper made at start-up replays the saved records once, from
 //! the start.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use crate::decider::Decider;
 use crate::decision_record::DecisionRecord;
@@ -34,7 +34,7 @@ use crate::replay::{
     Choice, Counted, LayerThresholds, ReplayState, Replaying, ThresholdRule, batch_check, carry_on,
     coarse_layers, layers,
 };
-use crate::schema::{AttributeRole, Record, Schema, SettlementKind};
+use crate::schema::{AttributeRole, CoarseLevel, Record, Schema, SettlementKind};
 use crate::tuning::{Settled, Stale, Tuning};
 
 /// What a keeper chooses thresholds for — [`Choice`] with the kinds owned, and the rule.
@@ -125,6 +125,145 @@ pub fn stale_realized<'a>(
     )
 }
 
+/// Whether the answer in view when `attribute` of `record` was settled was right, as its settlement kind says; `None`
+/// when the kind says nothing about it.
+fn verdict(record: &Record, attribute: &str, level: Option<&CoarseLevel>) -> Option<bool> {
+    match record.settlements.get(attribute)? {
+        SettlementKind::Accept => Some(true),
+        SettlementKind::Correct => Some(false),
+        SettlementKind::Check => {
+            record.check_weight(attribute)?;
+            record.agrees(attribute, level)
+        }
+        _ => None,
+    }
+}
+
+/// Experimental. How the last answers to the records settled as one value came back ([`realized_values`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct RealizedValue {
+    /// The settled value.
+    pub value: String,
+    /// How many of the last `judged` answers to records settled as it were right.
+    pub right: usize,
+    /// How many answers were judged: the last [`REALIZED_VALUE_WINDOW`], or as many as there were.
+    pub judged: usize,
+    /// How many more records settled as it keep an answer ([`Record::suggested`]) that nothing says was right or wrong: the
+    /// record names no settlement kind for the attribute, or one that does not tell. When every record of a value is
+    /// counted here, `right` and `judged` are 0 and say nothing about it.
+    pub unjudged: usize,
+    /// The answer most often given in its place among them; `None` when none was wrong, or no record kept the answer.
+    /// Ties go to the first in value order.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub given_instead: Option<String>,
+    /// How many of the records with a value for the attribute were settled before the first settled as this one.
+    pub before: usize,
+    /// How many were settled from that first one on, itself among them. While `before` is the larger, most of what the
+    /// memory holds was settled when the value was not yet in use.
+    pub since: usize,
+}
+
+/// Experimental. How many of the last judged answers to the records settled as one value [`realized_values`] reads.
+pub const REALIZED_VALUE_WINDOW: usize = 30;
+
+/// Experimental. How `attribute`'s answers came back, value by settled value, in value order: a promise is an average
+/// over an attribute's values, and the records settled as one of them can be answered wrongly nearly every time while
+/// the average holds — a value that has just come into use most of all, for the memory still answers its records with
+/// the values used before it. Rightness is read as [`stale_realized`] reads it, from the settlement kind
+/// ([`Record::settlements`]): an answer whose record names none is counted as unjudged, not as right. A value none of
+/// whose records keeps an answer is not listed, and the records may come in any order.
+///
+/// A low share alone does not say that something changed: an attribute's rare values are often answered with its common
+/// ones all along. Read it with `before` and `since`.
+///
+/// # Panics
+/// When `attribute` is not a decided attribute of `schema`.
+pub fn realized_values<'a>(
+    schema: &Schema,
+    attribute: &str,
+    records: impl IntoIterator<Item = &'a Record>,
+) -> Vec<RealizedValue> {
+    assert!(
+        schema.attribute(attribute).role == AttributeRole::Decided,
+        "'{attribute}' is not a decided attribute"
+    );
+    let mut records: Vec<&Record> = records.into_iter().collect();
+    records.sort_by(|a, b| (a.settled_at, &a.id).cmp(&(b.settled_at, &b.id)));
+    by_value(schema, attribute, records.into_iter())
+}
+
+/// One value's tally while [`by_value`] goes through the records.
+struct ValueTally<'a> {
+    before: usize,
+    unjudged: usize,
+    last: VecDeque<(bool, Option<&'a str>)>,
+}
+
+/// [`realized_values`] on records in settlement order.
+fn by_value<'a>(
+    schema: &Schema,
+    attribute: &str,
+    records: impl Iterator<Item = &'a Record>,
+) -> Vec<RealizedValue> {
+    let level = schema.attribute(attribute).coarse.as_ref();
+    let mut settled = 0;
+    let mut values: BTreeMap<&str, ValueTally> = BTreeMap::new();
+    for record in records {
+        let Some(value) = record.values.get(attribute) else {
+            continue;
+        };
+        let tally = values.entry(value).or_insert_with(|| ValueTally {
+            before: settled,
+            unjudged: 0,
+            last: VecDeque::new(),
+        });
+        settled += 1;
+        if let Some(right) = verdict(record, attribute, level) {
+            if tally.last.len() == REALIZED_VALUE_WINDOW {
+                tally.last.pop_front();
+            }
+            let answer = record.suggested.get(attribute).map(String::as_str);
+            tally.last.push_back((right, answer));
+        } else if record.suggested.contains_key(attribute)
+            && !matches!(
+                record.settlements.get(attribute),
+                Some(SettlementKind::AcceptOther | SettlementKind::CorrectOther)
+            )
+        {
+            tally.unjudged += 1;
+        }
+    }
+    values
+        .into_iter()
+        .filter(|(_, tally)| !tally.last.is_empty() || tally.unjudged > 0)
+        .map(|(value, tally)| {
+            let mut given: BTreeMap<&str, usize> = BTreeMap::new();
+            for (_, answer) in tally.last.iter().filter(|(right, _)| !right) {
+                if let Some(answer) = answer {
+                    *given.entry(answer).or_default() += 1;
+                }
+            }
+            RealizedValue {
+                value: value.to_owned(),
+                right: tally.last.iter().filter(|(right, _)| *right).count(),
+                judged: tally.last.len(),
+                unjudged: tally.unjudged,
+                given_instead: given
+                    .into_iter()
+                    .rev()
+                    .max_by_key(|(_, n)| *n)
+                    .map(|(answer, _)| answer.to_owned()),
+                before: tally.before,
+                since: settled - tally.before,
+            }
+        })
+        .collect()
+}
+
 /// [`Stale::Realized`] for `attribute` when the first [`REALIZED_WINDOW`] judged answers of `latest_first` fall under the
 /// target less [`REALIZED_MARGIN`]; `None` while they do not, or are fewer.
 fn fell_short<'a>(
@@ -135,15 +274,7 @@ fn fell_short<'a>(
 ) -> Option<Stale> {
     let level = schema.attribute(attribute).coarse.as_ref();
     let (mut right, mut judged) = (0, 0);
-    let verdicts = latest_first.filter_map(|record| match record.settlements.get(attribute)? {
-        SettlementKind::Accept => Some(true),
-        SettlementKind::Correct => Some(false),
-        SettlementKind::Check => {
-            record.check_weight(attribute)?;
-            record.agrees(attribute, level)
-        }
-        _ => None,
-    });
+    let verdicts = latest_first.filter_map(|record| verdict(record, attribute, level));
     for verdict in verdicts.take(REALIZED_WINDOW) {
         judged += 1;
         right += usize::from(verdict);
@@ -657,7 +788,10 @@ impl Keeper {
 
 #[cfg(test)]
 mod tests {
-    use super::{Keep, Keeper, REALIZED_WINDOW, stale_realized};
+    use super::{
+        Keep, Keeper, REALIZED_VALUE_WINDOW, REALIZED_WINDOW, RealizedValue, realized_values,
+        stale_realized,
+    };
     use crate::decider::{Decider, Source};
     use crate::key_memory::KeyMemory;
     use crate::lexical_memory::LexicalMemory;
@@ -1352,6 +1486,97 @@ mod tests {
             // Another attribute of the same records has answers of its own: none here.
             assert_eq!(stale_realized(&schema(), "queue", &records, 0.8), None);
         }
+    }
+
+    /// Records settled as `value` whose answer `given` was in view: accepted when it is the value, corrected when not.
+    fn answered(from: usize, n: usize, value: &str, given: &str) -> Vec<Record> {
+        let mut records = judged(from, &vec![given == value; n]);
+        for record in &mut records {
+            record.values.insert("team".into(), value.into());
+            record.suggested.insert("team".into(), given.into());
+        }
+        records
+    }
+
+    #[test]
+    fn a_new_value_answered_with_the_old_ones_shows_by_value_while_the_average_holds() {
+        // 200 right answers, then a value nobody had settled: 20 answered as `network`, 12 as `account`, 3 right, among
+        // twenty times as many right ones.
+        let mut records = answered(0, 200, "network", "network");
+        records.extend(answered(200, 12, "platform", "account"));
+        records.extend(answered(212, 20, "platform", "network"));
+        records.extend(answered(232, 3, "platform", "platform"));
+        records.extend(answered(235, 100, "network", "network"));
+        assert_eq!(stale_realized(&schema(), "team", &records, 0.9), None);
+        let expected = vec![
+            RealizedValue {
+                value: "network".into(),
+                right: REALIZED_VALUE_WINDOW,
+                judged: REALIZED_VALUE_WINDOW,
+                unjudged: 0,
+                given_instead: None,
+                before: 0,
+                since: 335,
+            },
+            RealizedValue {
+                value: "platform".into(),
+                right: 3,
+                judged: REALIZED_VALUE_WINDOW,
+                unjudged: 0,
+                given_instead: Some("network".into()),
+                before: 200,
+                since: 135,
+            },
+        ];
+        assert_eq!(realized_values(&schema(), "team", &records), expected);
+        records.reverse();
+        assert_eq!(realized_values(&schema(), "team", &records), expected);
+    }
+
+    #[test]
+    fn a_value_with_no_answer_is_not_listed_and_ties_go_to_the_first_in_value_order() {
+        let mut records = answered(0, 2, "platform", "network");
+        records.extend(answered(2, 2, "platform", "account"));
+        let mut typed = answered(4, 5, "queue", "queue");
+        for record in &mut typed {
+            record
+                .settlements
+                .insert("team".into(), SettlementKind::Enter);
+            record.suggested.clear();
+        }
+        records.extend(typed);
+        let found = realized_values(&schema(), "team", &records);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].given_instead.as_deref(), Some("account"));
+        assert_eq!(
+            (found[0].judged, found[0].before, found[0].since),
+            (4, 0, 9)
+        );
+    }
+
+    #[test]
+    fn an_answer_nothing_judges_is_counted_rather_than_dropped() {
+        let settled_with = |from, kind: Option<SettlementKind>| {
+            let mut records = answered(from, 2, "platform", "network");
+            for record in &mut records {
+                record.settlements.clear();
+                record
+                    .settlements
+                    .extend(kind.map(|kind| ("team".to_owned(), kind)));
+            }
+            records
+        };
+        // No settlement kind at all, and one that does not tell: listed, with nothing judged.
+        let mut records = settled_with(0, None);
+        records.extend(settled_with(2, Some(SettlementKind::Fill)));
+        let found = realized_values(&schema(), "team", &records);
+        assert_eq!(
+            (found[0].right, found[0].judged, found[0].unjudged),
+            (0, 0, 4)
+        );
+        // What the host showed in place of an answer is not one.
+        let other = settled_with(0, Some(SettlementKind::CorrectOther));
+        assert_eq!(realized_values(&schema(), "team", &other), []);
     }
 
     #[test]

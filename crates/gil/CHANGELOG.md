@@ -6,10 +6,21 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 ## Unreleased
 
+### Added
+
+- **How the last answers came back, value by settled value** (experimental). A promise is an average over an
+  attribute's values, so the records settled as one of them, a value just come into use most of all, can be answered
+  wrongly nearly every time while the average holds. `keeper::realized_values` (Python: `realized_values`; C ABI: `gil_realized_values`)
+  gives, for each settled value, how many of its last 30 judged answers were right, the answer most often given in its
+  place, and how many records were settled before and since it was first used. An answer whose record does not say how it was
+  settled is counted as unjudged. It moves no threshold and raises no stale reason.
+
 ### Documentation
 
 - The READMEs say what a promise is about: agreement with whoever settles the records. Where a model settles them it is
   agreement with that model, not correctness.
+- The README said answers stay right where new values keep coming. That holds for the average, not for the records whose
+  right value is new; it now says so, and what to do while one set of values gives way to another.
 
 ## 0.18.0
 

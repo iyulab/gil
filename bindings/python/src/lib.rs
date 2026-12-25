@@ -1129,6 +1129,14 @@ fn stale_realized_json(
     Ok(reason.map(|s| serde_json::to_string(&s).expect("a reason serializes")))
 }
 
+/// Experimental. How the attribute's last answers came back, value by settled value, as JSON.
+#[pyfunction]
+fn realized_values_json(schema_json: &str, attribute: &str, records: &Records) -> PyResult<String> {
+    let schema = schema(schema_json).map_err(invalid)?;
+    let values = guarded(|| gil::keeper::realized_values(&schema, attribute, &records.records))?;
+    Ok(serde_json::to_string(&values).expect("the values serialize"))
+}
+
 /// The usage counts of the decisions the records settled on the schema, by attribute, as JSON.
 #[pyfunction]
 fn usage_json(schema_json: &str, records: &Records) -> PyResult<String> {
@@ -1155,6 +1163,7 @@ fn _gil(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(tuning_stale_json, m)?)?;
     m.add_function(wrap_pyfunction!(tuning_stale_carried_json, m)?)?;
     m.add_function(wrap_pyfunction!(stale_realized_json, m)?)?;
+    m.add_function(wrap_pyfunction!(realized_values_json, m)?)?;
     m.add_function(wrap_pyfunction!(usage_json, m)?)?;
     m.add_function(wrap_pyfunction!(check_schema, m)?)?;
     m.add_function(wrap_pyfunction!(select_layers_json, m)?)?;

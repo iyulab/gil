@@ -200,6 +200,10 @@ internal static unsafe partial class Native
     internal static partial int StaleRealized(
         SchemaHandle schema, Str attribute, RecordsHandle records, double targetPrecision, nuint* resultLen);
 
+    [LibraryImport(Library, EntryPoint = "gil_realized_values")]
+    internal static partial int RealizedValues(
+        SchemaHandle schema, Str attribute, RecordsHandle records, nuint* resultLen);
+
     [LibraryImport(Library, EntryPoint = "gil_usage")]
     internal static partial int Usage(SchemaHandle schema, RecordsHandle records, nuint* resultLen);
 

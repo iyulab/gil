@@ -41,6 +41,7 @@ from gil._gil import (
     __version__,
     check_schema,
     held_decisions_json,
+    realized_values_json,
     schema_with_layers_json,
     scored_decisions_json,
     select_coarse_json,
@@ -87,6 +88,7 @@ __all__ = [
     "OpenRecord",
     "PromiseDisplay",
     "Reach",
+    "RealizedValue",
     "Records",
     "Schema",
     "SimilarLook",
@@ -101,6 +103,7 @@ __all__ = [
     "count_settled",
     "promise_of",
     "read_records",
+    "realized_values",
     "record_coarse_promise",
     "record_promise",
     "records",
@@ -1455,6 +1458,34 @@ def stale_realized(
     answers the promise does not cover; ask for each attribute in turn."""
     text = stale_realized_json(_schema_json(schema), attribute, records, target_precision)
     return None if text is None else cast(dict[str, Any], json.loads(text))
+
+
+class RealizedValue(TypedDict):
+    """Experimental. How the last answers to the records settled as one value came back (:func:`realized_values`)."""
+
+    value: str
+    right: int
+    judged: int
+    unjudged: int
+    given_instead: NotRequired[str]
+    before: int
+    since: int
+
+
+def realized_values(schema: Schema, attribute: str, records: Records) -> list[RealizedValue]:
+    """Experimental. How ``attribute``'s answers came back, value by settled value, in value order. A promise is an average
+    over an attribute's values, and the records settled as one of them can be answered wrongly nearly every time while the
+    average holds — a value that has just come into use most of all, for the memory still answers its records with the
+    values used before it.
+
+    Each entry gives ``right`` of the last ``judged`` answers (at most 30) to records settled as ``value``,
+    ``given_instead`` — the answer most often given in its place, absent when none was —, and how many records were settled
+    ``before`` the first settled as it and ``since``, itself among them. Rightness is read as :func:`stale_realized` reads
+    it, from the record's ``settlements``: a record that keeps an answer in ``suggested`` but names no settlement kind for
+    it, or one that does not tell, is counted in ``unjudged`` and says nothing about the value. Values none of whose
+    records keeps an answer are left out. A low share alone does not say that something changed: an
+    attribute's rare values are often answered with its common ones all along."""
+    return cast(list[RealizedValue], json.loads(realized_values_json(_schema_json(schema), attribute, records)))
 
 
 def usage(schema: Schema, records: Records) -> dict[str, AttributeUsage]:

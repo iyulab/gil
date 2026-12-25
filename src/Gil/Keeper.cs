@@ -164,6 +164,35 @@ public sealed class Keeper : IDisposable
         return found == "null" ? null : JsonSerializer.Deserialize(found, CoreJson.Default.Stale);
     }
 
+    /// <summary>Experimental (<c>GIL0010</c>). How <paramref name="attribute"/>'s answers came back, value by settled
+    /// value, in value order: a promise is an average over an attribute's values, and the records settled as one of them
+    /// can be answered wrongly nearly every time while the average holds — a value that has just come into use most of
+    /// all, for the memory still answers its records with the values used before it. Rightness is read as
+    /// <see cref="StaleRealized"/> reads it, from the settlement kind: an answer whose record names none is counted as
+    /// unjudged, not as right. A value none of whose records keeps an answer is not listed, and the records may come in
+    /// any order.
+    /// A low share alone does not say that something changed: an attribute's rare values are often answered with its
+    /// common ones all along.</summary>
+    /// <exception cref="ArgumentException">The attribute is not decided.</exception>
+    [Experimental(Stability.WatchRealized, UrlFormat = Stability.Url)]
+    public static unsafe IReadOnlyList<RealizedValue> RealizedValues(
+        Schema schema, string attribute, SettledRecords records)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(attribute);
+        ArgumentNullException.ThrowIfNull(records);
+        Native.EnsureCompatible();
+        var name = new Utf8(attribute);
+        nuint length;
+        string found;
+        fixed (byte* a = &name.Pin())
+        {
+            found = Native.Result(Native.RealizedValues(schema.Handle, name.At(a), records.Handle, &length));
+        }
+
+        return JsonSerializer.Deserialize(found, CoreJson.Default.IReadOnlyListRealizedValue)!;
+    }
+
     /// <summary>Chooses every attribute's thresholds again on all the records settled — replaying only those settled
     /// since the last choice where it can — puts them on <see cref="Schema"/> and captures <see cref="Tuning"/> with
     /// their promises.</summary>

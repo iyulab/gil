@@ -211,8 +211,17 @@ host, leave it silent. Choosing again does not mend a revision: start a keeper o
 public workplace injury reports, a window of 100 at a target of 0.9 fell under 0.75 within 54 and 163 records of the
 revision, with no new edition started; on thirteen public streams with no revision it never did, though three of them say little: one gave it no answers and two fewer than 1,000. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before starting anew.
 
-Answers never offer a value no record settled yet, so where new values keep coming the answers stay right and fewer
-records are answered.
+Answers never offer a value no record settled yet, so where new values keep coming fewer records are answered. That can keep
+the average, not every value: a record whose right value is new is answered less often, but the answers it does get are
+nearly all older values, and wrong, until the memory has learned the new one. Where a revision brings values in and lets
+others go over months, the average can hold all the while and the watch above, which reads the average, says nothing.
+`keeper::realized_values` (experimental) splits the last answers by the value settled: how many of a value's last 30
+were right, the answer most often given in its place, and how many records were settled before and since the value was
+first used. An answer kept without its settlement kind is only counted (`unjudged`), never taken as right. The list is
+for reading, not an alarm: an attribute's rare values are often answered with its common ones in ordinary times too.
+When you know which values are going out, show no answer that gives one of them until they are gone; it costs right
+answers as well. Do not name the incoming values as values to catch (`must_catch`): each one settled holds back every
+later record under the same key, and soon little is answered.
 
 The key layer adds up the strengths a value has under the record's keys, so an attribute that repeats another — a code
 and its name, an id and a label that always go together — counts the same evidence twice and moves how often the key

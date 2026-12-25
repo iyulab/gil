@@ -216,6 +216,24 @@ public sealed record AttributeTuning(string Attribute)
     public int? Settled { get; init; }
 }
 
+/// <summary>Experimental (<c>GIL0010</c>). How the last answers to the records settled as one value came back
+/// (<see cref="Keeper.RealizedValues"/>).</summary>
+/// <param name="Value">The settled value.</param>
+/// <param name="Right">How many of the last <paramref name="Judged"/> answers to records settled as it were right.</param>
+/// <param name="Judged">How many answers were judged: the last 30, or as many as there were.</param>
+/// <param name="Unjudged">How many more records settled as it keep an answer that nothing says was right or wrong: the
+/// record names no settlement kind for the attribute, or one that does not tell. When every record of a value is counted
+/// here, <paramref name="Right"/> and <paramref name="Judged"/> are 0 and say nothing about it.</param>
+/// <param name="Before">How many of the records with a value for the attribute were settled before the first settled as
+/// this one.</param>
+/// <param name="Since">How many were settled from that first one on, itself among them. While <paramref name="Before"/> is
+/// the larger, most of what the memory holds was settled when the value was not yet in use.</param>
+/// <param name="GivenInstead">The answer most often given in its place among them; null when none was wrong, or no record
+/// kept the answer.</param>
+[Experimental(Stability.WatchRealized, UrlFormat = Stability.Url)]
+public sealed record RealizedValue(
+    string Value, int Right, int Judged, int Unjudged, int Before, int Since, string? GivenInstead = null);
+
 /// <summary>Why a tuning no longer stands.</summary>
 [JsonConverter(typeof(StaleConverter))]
 public abstract record Stale

@@ -104,7 +104,7 @@ type may change shape or be removed in any release without a migration note.
 | `GIL0003` | Recording and pricing: `ITelemetrySink` and `SqliteTelemetryStore`, the call recorders, `EnergyModel`, `EmbeddingGeneratorModel`, statistics, rebuilding a memory from the feedback log |
 | `GIL0004` | The memory of confirmed answers: `IMemory`, `MemoryMatch`, `LexicalMemory`, `EmbeddingMemory`, `CircuitBreakingMemory` |
 | `GIL0005` | Asking advice in the decision core: `AskPlanner`, `AskAdvice` |
-| `GIL0010` | Watching the realized precision in the decision core: a `Keeper` that says, as a stale reason, when the answers stopped keeping the promise (`SelectionOptions.WatchRealized`, `Stale.Realized`), and the same without a `Keeper` (`Keeper.StaleRealized`) |
+| `GIL0010` | Watching the realized precision in the decision core: a `Keeper` that says, as a stale reason, when the answers stopped keeping the promise (`SelectionOptions.WatchRealized`, `Stale.Realized`), the same without a `Keeper` (`Keeper.StaleRealized`), and the last answers value by settled value (`Keeper.RealizedValues`, `RealizedValue`) |
 | `GIL0014` | A threshold for a judge outside Gil, chosen from its scores and what people settled (`Replay.SelectScoreThreshold`, `Replay.ScoredDecisions`, `ScoredDecision`, `Record.Scores`) |
 | `GIL0016` | Uncounted batches in the decision core: a selection or a `Keeper` that takes the records of named batches into memory without counting them (`SelectionOptions.UncountedBatches`) |
 | `GIL0017` | A judge outside Gil where a value to catch holds a record back: asking it there, and its threshold under a ceiling on missed values (`AttributeDefinition.AskWhenCaught`, `Answer.Caught`, `Replay.SelectHeldThreshold`, `Replay.HeldDecisions`, `JudgedDecision`, `HeldReplay`) |
@@ -552,8 +552,17 @@ again does not mend a revision: start a keeper on the new edition's records. On 
 window of 100 at a target of 0.9 fell under 0.75 within 54 and 163 records of the revision, with no new edition started; on
 thirteen public streams with no revision it never did, though three of them say little: one gave it no answers and two fewer than 1,000. On public device recalls with no revision it said so once, on a nine-day run of recalls from one firm that the memory answered wrongly; look at what the window holds before starting anew.
 
-Answers never offer a value no record settled yet, so where new values keep coming the answers stay right and fewer
-records are answered.
+Answers never offer a value no record settled yet, so where new values keep coming fewer records are answered. That can keep
+the average, not every value: a record whose right value is new is answered less often, but the answers it does get are
+nearly all older values, and wrong, until the memory has learned the new one. Where a revision brings values in and lets
+others go over months, the average can hold all the while and the watch above, which reads the average, says nothing.
+`Keeper.RealizedValues(schema, attribute, records)` (experimental, `GIL0010`) splits the last answers by the value
+settled: how many of a value's last 30 were right, the answer most often given in its place, and how many records were
+settled before and since the value was first used. An answer kept without its settlement kind is only counted
+(`Unjudged`), never taken as right. The list is for reading, not an alarm: an attribute's rare values are often answered
+with its common ones in ordinary times too. When you know which values are going out, show no answer that gives one of
+them until they are gone; it costs right answers as well. Do not name the incoming values as values to catch
+(`MustCatch`): each one settled holds back every later record under the same key, and soon little is answered.
 
 Settle a record that arrives again — a retransmission, a re-save — under the same record id. The memories keep one
 version per id, and the replay asks a record settled again without its earlier version. Under a new id the copy is new

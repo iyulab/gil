@@ -255,8 +255,17 @@ attribute's values changed meaning, trusted answers for it went on being wrong f
 alarm. A host that wants a stronger response acts on `keeper.stale()` itself: stop showing the attribute's answers as
 trusted, or start anew on the new edition.
 
-Answers never offer a value no record settled yet, so where new values keep coming the answers stay right and fewer
-records are answered.
+Answers never offer a value no record settled yet, so where new values keep coming fewer records are answered. That can keep
+the average, not every value: a record whose right value is new is answered less often, but the answers it does get are
+nearly all older values, and wrong, until the memory has learned the new one. Where a revision brings values in and lets
+others go over months, the average can hold all the while and the watch above, which reads the average, says nothing.
+`gil.realized_values(schema, attribute, records)` (experimental) splits the last answers by the value settled: how many
+of a value's last 30 were right, the answer most often given in its place, and how many records were settled before and
+since the value was first used. An answer kept without its settlement kind is only counted (`unjudged`), never taken as
+right. The list is for reading, not an alarm: an attribute's rare values are often answered with its common ones in
+ordinary times too. When you know which values are going out, show no answer that gives one of them until they are gone;
+it costs right answers as well. Do not name the incoming values as values to catch (`must_catch`): each one settled
+holds back every later record under the same key, and soon little is answered.
 
 ```python
 bulk = gil.records({**line, "batch": "import-2026-01"} for line in lines)  # `lines` from the table above, here one import

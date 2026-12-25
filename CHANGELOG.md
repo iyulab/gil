@@ -7,6 +7,15 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ## Unreleased
 
+### Added
+
+- **How the last answers came back, value by settled value** (experimental, `GIL0010`). A promise is an average over an
+  attribute's values, so the records settled as one of them, a value just come into use most of all, can be answered
+  wrongly nearly every time while the average holds. `Keeper.RealizedValues`
+  gives, for each settled value, how many of its last 30 judged answers were right, the answer most often given in its
+  place, and how many records were settled before and since it was first used. An answer whose record does not say how it was
+  settled is counted as unjudged. It moves no threshold and raises no stale reason.
+
 ### Changed
 
 - **`Gil.Tree` depends on YamlDotNet 18.1.2**, which fixes a stack exhaustion in hashing a self-referencing YAML node
@@ -17,6 +26,8 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 - The README says what a promise is about: agreement with whoever settles the records. Where a model settles them it is
   agreement with that model, not correctness.
+- The README said answers stay right where new values keep coming. That holds for the average, not for the records whose
+  right value is new; it now says so, and what to do while one set of values gives way to another.
 
 ## 0.36.0
 

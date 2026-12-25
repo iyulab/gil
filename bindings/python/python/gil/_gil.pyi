@@ -15,6 +15,7 @@ __all__ = [
     "__version__",
     "check_schema",
     "held_decisions_json",
+    "realized_values_json",
     "schema_with_layers_json",
     "scored_decisions_json",
     "select_coarse_json",
@@ -312,6 +313,9 @@ def stale_realized_json(
 ) -> str | None:
     """Experimental. Why the attribute's answers stopped keeping the promise, from the records and the target alone, as
     JSON; `None` while they keep it or too few came back."""
+
+def realized_values_json(schema_json: str, attribute: str, records: Records) -> str:
+    """Experimental. How the attribute's last answers came back, value by settled value, as JSON."""
 
 def usage_json(schema_json: str, records: Records) -> str:
     """The usage counts of the decisions the records settled on the schema, by attribute, as JSON."""
