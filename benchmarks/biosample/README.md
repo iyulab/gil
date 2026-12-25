@@ -21,11 +21,19 @@ threshold that reached it. Mining the recommender's rules again as test records 
 them, raised its answers at 80% only to 577 (from 489, at 78.9%), and no recommender arm kept a target by the lower
 end of its interval — the end Gil states its own promise by.
 
+Against [stronger baselines](#stronger-baselines-and-what-picking-the-threshold-does) the picture is mixed. Gradient
+boosting and a most-frequent-value lookup, with thresholds picked on a plain split, answered more than Gil at 0.8, as many
+at 0.9 and fewer at 0.95. But picking on a split missed the target in 7 of 18 arms, and Gil's replay in none, whichever
+method proposed the values; with every threshold picked by the replay, Gil's layers answered about 1.5 times as many as
+the best of the others.
+
 ## What is compared
 
 **Data.** The NCBI BioSample full dump (`biosample_set.xml.gz` from <https://ftp.ncbi.nlm.nih.gov/biosample/>), as
 downloaded on 2026-09-27: 59,703,237 records, 1,505,698 of them in the `Human.1.0` package. NCBI replaces the dump as
-records arrive, so a later download gives a longer stream and different numbers.
+records arrive, so a later download gives a longer stream and different numbers; `ids.txt.gz` lists the 30,375 records of
+the stream below, and `prepare.py --ids` takes them out of a later dump (SHA-256 of the unpacked list:
+`923d5146b2caed4b585d063345107967c9999d7c395cf87a6f1095994e0f8018`). Records NCBI has edited since then will differ.
 
 **Stream.** `prepare.py` keeps the first record — earliest `submission_date`, then lowest `id` — of each submission
 batch, the records one owner submitted on one day: 30,375 records, in submission order. Records within a batch are
@@ -72,18 +80,19 @@ Python 3.11 or later; `prepare.py` needs only the standard library, `compare.py`
 ```
 curl -O https://ftp.ncbi.nlm.nih.gov/biosample/biosample_set.xml.gz
 uv run python benchmarks/biosample/prepare.py biosample_set.xml.gz --out human.jsonl.gz
-uv run --with numpy --with iyulab-gil==0.8.0 python benchmarks/biosample/compare.py human.jsonl.gz --out results-0.9.json
-uv run --with numpy --with iyulab-gil==0.8.0 python benchmarks/biosample/compare.py human.jsonl.gz --target 0.8 --out results-0.8.json
-uv run --with numpy --with iyulab-gil==0.8.0 python benchmarks/biosample/compare.py human.jsonl.gz --target 0.95 --out results-0.95.json
+uv run --with numpy --with iyulab-gil==0.18.0 python benchmarks/biosample/compare.py human.jsonl.gz --out results-0.9.json
+uv run --with numpy --with iyulab-gil==0.18.0 python benchmarks/biosample/compare.py human.jsonl.gz --target 0.8 --out results-0.8.json
+uv run --with numpy --with iyulab-gil==0.18.0 python benchmarks/biosample/compare.py human.jsonl.gz --target 0.95 --out results-0.95.json
+OMP_NUM_THREADS=1 uv run --with numpy --with scipy --with scikit-learn --with iyulab-gil==0.18.0 python benchmarks/biosample/baselines.py human.jsonl.gz --out baselines.json
 ```
 
-`prepare.py` reads the 4.9 GB dump once (about 12 minutes on a recent laptop); `compare.py` takes a few minutes per target. The
-results file holds every arm's answers by field and layer, the thresholds chosen and the fields chosen to key each
+`prepare.py` reads the 4.9 GB dump once (about 12 minutes on a recent laptop); `compare.py` takes a few minutes per target and `baselines.py`
+about five in all. The results file holds every arm's answers by field and layer, the thresholds chosen and the fields chosen to key each
 field.
 
 ## Results
 
-Measured with `iyulab-gil` 0.8.0 on the 2026-09-27 dump (0.7.0 gave the same numbers).
+Measured with `iyulab-gil` 0.18.0 on the 2026-09-27 dump; 0.7.0 and 0.8.0 gave the same numbers.
 
 **Ranking (MRR).** The recommender's MRR on the test lookups, with the context the record's other filled fields:
 
@@ -124,8 +133,78 @@ random split did not overstate the recommender here.
   records an age written one way appeared with a single cell type, and in the test records with others. Narrowing the
   key fields with `select_key_fields` is what keeps such a field from answering, as `gil-context-key-fields` shows.
 
+## Stronger baselines, and what picking the threshold does
+
+An association-rule recommender from 2019 is a modest opponent, and the table above mixes two things: what proposes a
+value, and how its threshold is picked. `baselines.py` separates them, on the same records, split and lookups, each
+proposer seeing only the record's other five fields and learning from the test records as they settle:
+
+- **Proposers**: the recommender, mined again every 100 records; `key-mode`, the value most often settled with a field or a
+  pair of fields, scored by the lower bound of its share; scikit-learn's random forest and histogram gradient boosting,
+  fitted again every 1,500 records; Gil's layers.
+- **Thresholds**, all picked from the training records: `split`, the lowest that holds the target on their last 15%; `ltt`,
+  Learn then Test on the same 15%, an exact binomial test over 20 candidate scores that assumes no distribution (error
+  0.05); `replay`, Gil's, over all of the training records — `select_score_threshold` for the other proposers.
+
+Marks as above.
+
+Target 0.8:
+
+| Proposer | `split` | `ltt` | `replay` |
+|---|---|---|---|
+| `recommender` | 1,214 · 0.789 | 127 · 0.906 ✓ | 585 · 0.829 |
+| `key-mode` | 1,648 · 0.786 | 1,120 · 0.827 ✓ | 874 · 0.939 ✓ |
+| `random-forest` | 1,542 · 0.794 | 858 · 0.909 ✓ | 826 · 0.887 ✓ |
+| `boosting` | 1,585 · 0.811 | 1,196 · 0.858 ✓ | 902 · 0.902 ✓ |
+| `gil` | 2,546 · 0.794 | 1,770 · 0.837 ✓ | 1,457 · 0.877 ✓ |
+| `gil-key-fields` | 2,517 · 0.795 | 1,593 · 0.863 ✓ | 1,344 · 0.932 ✓ |
+
+Target 0.9:
+
+| Proposer | `split` | `ltt` | `replay` |
+|---|---|---|---|
+| `recommender` | 214 · 0.883 | none | 126 · 0.889 |
+| `key-mode` | 1,089 · 0.876 ✗ | 734 · 0.929 ✓ | 683 · 0.971 ✓ |
+| `random-forest` | 924 · 0.873 ✗ | 300 · 0.957 ✓ | 463 · 0.961 ✓ |
+| `boosting` | 1,061 · 0.886 | 768 · 0.956 ✓ | 676 · 0.969 ✓ |
+| `gil` | 1,695 · 0.867 ✗ | 910 · 0.915 | 748 · 0.969 ✓ |
+| `gil-key-fields` | 1,645 · 0.878 ✗ | 852 · 0.930 ✓ | 1,065 · 0.956 ✓ |
+
+Target 0.95:
+
+| Proposer | `split` | `ltt` | `replay` |
+|---|---|---|---|
+| `recommender` | 119 · 0.916 | none | 89 · 0.933 |
+| `key-mode` | 876 · 0.933 ✗ | 407 · 0.980 ✓ | 641 · 0.973 ✓ |
+| `random-forest` | 484 · 0.934 | 149 · 1.000 ✓ | 261 · 1.000 ✓ |
+| `boosting` | 822 · 0.943 | 498 · 0.966 | 633 · 0.972 ✓ |
+| `gil` | 1,176 · 0.934 ✗ | 567 · 0.966 | 698 · 0.976 ✓ |
+| `gil-key-fields` | 1,211 · 0.937 ✗ | 501 · 0.970 ✓ | 952 · 0.961 |
+
+- **Gil does not answer the most at every target.** Among the arms of other proposers that held the target, the one that
+  answered most gave 1,648 answers at 0.8, 1,061 at 0.9 and 822 at 0.95; `gil-key-fields` with its replay gave 1,344, 1,065
+  and 952: fewer, as many, and more. Those three arms sat just below their targets, inside the interval; Gil's sat above.
+- **Picking the threshold on a split is what breaks targets, whatever proposes.** `split` missed the target in 7 of its 18
+  arms, Gil's own layers in 4 of 6. `replay` and `ltt` missed none. Replaying cost the other proposers answers and left them
+  above the target, as it does Gil.
+- **With the threshold picked the same way, by `replay`, Gil's layers answered more**: `gil-key-fields` 1.5 times as many as
+  the best other proposer at each of the three targets; without narrowed key fields, 1.6 times at 0.8 and 1.1 times at 0.9
+  and 0.95.
+- Most answers are of one field, `sex`, for every proposer.
+
+LAFF, the form-filling method whose list of empty values the stream uses, is not in the table because it has nothing
+to suggest from here. It learns Bayesian networks by adding the edge that raises the BIC most, starting from none. On
+the training records no pair of the six fields raises it — not over all values, nor with only the 200, 100 or 50
+commonest kept — so its networks stay without edges. At 20 values a field, some do. Its published results are on whole
+submissions, whose records repeat one another; this stream keeps one record of each.
+
+The arms and how they would be read were written down before the test records were scored, with one repair after: the
+booster's first settings diverged and answered nothing, and were replaced by the best of six on training records alone.
+
 ## Limits
 
+- The classifiers have one setting each, over the five fields as categories. A model that reads the values as text, or one
+  tuned further, may do better.
 - One package and one dump. The stream is smaller than the one in CEDAR's evaluation (about 21 thousand records against
   157 thousand) and its fields differ (age in place of ethnicity), so the recommender's MRR is lower than published
   there; that it rises with the size of the context matches.

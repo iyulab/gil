@@ -1,6 +1,10 @@
 """Builds the evaluation stream from the NCBI BioSample full dump.
 
     uv run python benchmarks/biosample/prepare.py biosample_set.xml.gz --out human.jsonl.gz
+    uv run python benchmarks/biosample/prepare.py biosample_set.xml.gz --ids benchmarks/biosample/ids.txt.gz --out human.jsonl.gz
+
+The second takes the records the published results rest on out of a later dump, whatever has been added since. A record
+NCBI has edited or withdrawn since then differs or is missing.
 
 The dump is ``biosample_set.xml.gz`` from https://ftp.ncbi.nlm.nih.gov/biosample/. The stream holds one record per
 submission batch of the ``Human.1.0`` package — a batch is the records one owner submitted on one day, and its first
@@ -151,6 +155,16 @@ def first_of_batches(f: BinaryIO, package: str) -> list[dict]:
     return sorted(first.values(), key=lambda r: (r["date"], r["id"]))
 
 
+def named(f: BinaryIO, package: str, ids: set[int]) -> list[dict]:
+    """The records with the given ids, in submission order."""
+    rows = []
+    for xml in blocks(f, package):
+        el = ET.fromstring(xml)
+        if int(el.get("id") or 0) in ids:
+            rows.append(row(el))
+    return sorted(rows, key=lambda r: (r["date"], r["id"]))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -158,9 +172,21 @@ def main() -> int:
     ap.add_argument("dump", help="biosample_set.xml.gz")
     ap.add_argument("--out", required=True, help="the stream to write (.jsonl.gz)")
     ap.add_argument("--package", default=PACKAGE)
+    ap.add_argument("--ids", help="take the records with these ids (one a line, .gz)")
     args = ap.parse_args()
+    ids: set[int] | None = None
+    if args.ids:
+        with gzip.open(args.ids, "rt", encoding="ascii") as f:
+            ids = {int(line) for line in f}
     with gzip.open(args.dump, "rb") as f:
-        rows = first_of_batches(f, args.package)
+        if ids is None:
+            rows = first_of_batches(f, args.package)
+        else:
+            rows = named(f, args.package, ids)
+            print(
+                f"{len(ids) - len(rows):,} of the ids are not in the dump",
+                file=sys.stderr,
+            )
     with gzip.open(args.out, "wt", encoding="utf-8") as w:
         for r in rows:
             w.write(json.dumps(r, ensure_ascii=False) + "\n")

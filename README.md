@@ -35,12 +35,18 @@ way. Where people settle them, that is their judgement. Where a model or a rule 
 the answer matches that model or rule, not how often it is correct or a person would agree; say who settled the records
 wherever you show the number.
 
-What was measured, on a public stream of aircraft maintenance reports: letting the replay choose the attributes that key a
-fault code with several hundred values made the key layer answer it 1.9 times as often as keying it by every attribute, at
-a precision of 0.94 against 0.90; and the code's chapter — its first two characters — was trusted for 42% of the reports
-whose code went unanswered at a target of 0.95, and was right for 97% of them. On public NCBI BioSample records, an
-[association-rule recommender and Gil are compared](https://github.com/iyulab/gil/blob/main/benchmarks/biosample/README.md)
-by how many values each answers at the same target precision.
+What was measured, and can be run again: on 21,142 public [NCBI BioSample records](https://github.com/iyulab/gil/blob/main/benchmarks/biosample/README.md),
+asked for one of six fields given the others, with thresholds chosen on the earlier records and counted on the later ones:
+
+| Target precision | Answered, of 11,347 | Right |
+|---|---|---|
+| 0.8 | 1,344 | 0.932 |
+| 0.9 | 1,065 | 0.956 |
+| 0.95 | 952 | 0.961 |
+
+Gradient boosting on the same fields, its threshold picked on a held-out split, answered 1,585, 1,061 and 822, right 0.811,
+0.886 and 0.943 of the time. What the replay buys is the target: a threshold picked on a split missed it in 7 of 18 arms
+there, the replay's in none, whether Gil's layers or another model proposed the values.
 The precision a replay promises can still be optimistic, most of all where settled records arrive in batches.
 Measure it on your own saved records before relying on it — [Choosing what to trust](#choosing-what-to-trust)
 says how.

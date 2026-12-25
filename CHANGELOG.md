@@ -44,6 +44,9 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ### Documentation
 
+- The README opens with results anyone can run again. The BioSample comparison was measured again with
+  `iyulab-gil` 0.18.0 (the numbers are the same), gains stronger baselines and what picking the threshold contributes, and
+  lists its records' ids so that a later download gives the same stream.
 - The README says what a promise is about: agreement with whoever settles the records. Where a model settles them it is
   agreement with that model, not correctness.
 - The README said answers stay right where new values keep coming. That holds for the average, not for the records whose
