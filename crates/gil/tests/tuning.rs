@@ -75,6 +75,7 @@ fn choice(threshold: f64, promise: f64) -> ThresholdReplay {
         similarity_floor: None,
         promise,
         promise_answered: 100.0,
+        optimism: 0.0,
     });
     replay.most_precise = None;
     replay.lookups = 200;

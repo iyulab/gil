@@ -136,6 +136,11 @@ public sealed record SelectionOptions(double TargetPrecision, int MinimumAnswere
     /// <summary>The key attributes' selection: count typing up to that many characters (0: none).</summary>
     public int TypedLongest { get; init; }
 
+    /// <summary>The layers' selection only: the <see cref="ThresholdChoice.Optimism"/> of what
+    /// <see cref="Replay.SelectKeyFields"/> chose, when it picked the attribute's key attributes on these records — the key
+    /// layer's promise is lowered by it when it is more than its own. 0 for attributes chosen by hand.</summary>
+    public double KeyOptimism { get; init; }
+
     /// <summary>The most threads one similar-record lookup of the replay is split among; null for as many as the machine
     /// offers, up to eight; 1 keeps the replay on the caller's thread. The choice is the same whatever it is.</summary>
     public int? Threads { get; init; }

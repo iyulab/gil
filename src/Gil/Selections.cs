@@ -119,6 +119,9 @@ public enum Absence
 /// <param name="Promise">The precision to expect of the next answers: that of the latest records' answers at or above the
 /// threshold, lowered to the bottom of its Wilson score interval at one standard error.</param>
 /// <param name="PromiseAnswered">How many independent answers <see cref="Promise"/> is worth.</param>
+/// <param name="Optimism">How much <see cref="Promise"/> was lowered because a threshold picked for doing well on some
+/// answers does less well on the next: what promises made the same way earlier in the history turned out too high by; 0 when
+/// they did not.</param>
 public sealed record ThresholdChoice(
     double Threshold,
     double Precision,
@@ -129,7 +132,8 @@ public sealed record ThresholdChoice(
     double EffectiveAnswered,
     double? SimilarityFloor,
     double Promise,
-    double PromiseAnswered);
+    double PromiseAnswered,
+    double Optimism = 0.0);
 
 /// <summary>Experimental. One decision a judge outside Gil — a model, a rule, a person's score — made about a case a
 /// person later settled: how sure it was of its best value and whether that value was the settled one.</summary>
@@ -218,16 +222,35 @@ public sealed record TypedKeyThresholds(IReadOnlyList<ThresholdReplay> ByLength)
 /// <param name="Trials">Every set tried: each attribute it rests on alone, in the schema's order, then each set the greedy
 /// additions tried.</param>
 /// <param name="Typed">When typing was counted, the typed thresholds that go with the choice.</param>
+/// <param name="Catching">What the choice does to the values not to miss; null when the attribute names none
+/// (<see cref="AttributeDefinition.MustCatch"/>). A set that misses more of them in the replay than every such attribute
+/// together is never the choice.</param>
 public sealed record KeyFieldsChoice(
     IReadOnlyList<string>? KeyFields,
     ThresholdReplay Chosen,
     ThresholdReplay AllFields,
     IReadOnlyList<KeyFieldsTrial> Trials,
-    TypedKeyThresholds? Typed);
+    TypedKeyThresholds? Typed,
+    Catching? Catching = null);
 
 /// <summary>One set of attributes tried for a decided attribute's key attributes, and how its key layer replayed.</summary>
 /// <param name="KeyFields">The attributes that keyed the decided attribute in this replay; empty for every attribute it
 /// rests on.</param>
 /// <param name="Replay">The key layer's replay with them.</param>
 /// <param name="Typed">When typing was counted, the typed thresholds with these attributes and their key threshold.</param>
-public sealed record KeyFieldsTrial(IReadOnlyList<string> KeyFields, ThresholdReplay Replay, TypedKeyThresholds? Typed);
+/// <param name="Catching">What these attributes do to the values not to miss; null when the attribute names none.</param>
+public sealed record KeyFieldsTrial(
+    IReadOnlyList<string> KeyFields,
+    ThresholdReplay Replay,
+    TypedKeyThresholds? Typed,
+    Catching? Catching = null);
+
+/// <summary>What a set of key attributes does to the values an attribute must not miss
+/// (<see cref="AttributeDefinition.MustCatch"/>), counted in decisions at the set's own chosen threshold, before anything is
+/// typed. Such a value holds back every later record under a key it was settled under, so with fewer key attributes fewer
+/// records are held back.</summary>
+/// <param name="Missed">The answers given where one of those values was settled and the answer is none of them.</param>
+/// <param name="MissedByAllFields">The same with every attribute the attribute rests on as its keys.</param>
+/// <param name="Released">The answers given to records that would have been held back with every such attribute as a
+/// key.</param>
+public sealed record Catching(double Missed, double MissedByAllFields, double Released);

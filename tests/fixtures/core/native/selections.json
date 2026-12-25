@@ -25,6 +25,7 @@
             "answered_weight": 160.0,
             "effective_answered": 91.42857142857143,
             "lookups": 181,
+            "optimism": 0.0,
             "precision": 0.86875,
             "promise": 0.8294113864701911,
             "promise_answered": 91.42857142857143,
@@ -148,6 +149,7 @@
             "answered_weight": 24.0,
             "effective_answered": 16.0,
             "lookups": 181,
+            "optimism": 0.0,
             "precision": 0.9583333333333334,
             "promise": 0.8759131936324277,
             "promise_answered": 16.0,
@@ -171,6 +173,7 @@
             "answered_weight": 37.0,
             "effective_answered": 22.442622950819672,
             "lookups": 51,
+            "optimism": 0.0,
             "precision": 0.6756756756756757,
             "promise": 0.5712075685800643,
             "promise_answered": 22.442622950819672,
@@ -6033,6 +6036,7 @@
             "answered_weight": 119.0,
             "effective_answered": 74.1413612565445,
             "lookups": 199,
+            "optimism": 0.0,
             "precision": 0.42857142857142855,
             "promise": 0.3724250230213637,
             "promise_answered": 74.1413612565445,
@@ -6056,6 +6060,7 @@
             "answered_weight": 134.0,
             "effective_answered": 70.69291338582677,
             "lookups": 199,
+            "optimism": 0.0,
             "precision": 0.40298507462686567,
             "promise": 0.3463930821072438,
             "promise_answered": 70.69291338582677,
@@ -6096,6 +6101,7 @@
             "answered_weight": 226.0,
             "effective_answered": 133.7068062827225,
             "lookups": 199,
+            "optimism": 0.0,
             "precision": 0.9823008849557522,
             "promise": 0.9668090234828939,
             "promise_answered": 133.7068062827225,
@@ -6110,6 +6116,7 @@
             "answered_weight": 104.0,
             "effective_answered": 65.95121951219512,
             "lookups": 199,
+            "optimism": 0.0,
             "precision": 1.0,
             "promise": 0.985063752276867,
             "promise_answered": 65.95121951219512,
@@ -6154,8 +6161,9 @@
           "answered_weight": 155.0,
           "effective_answered": 87.36363636363636,
           "lookups": 181,
+          "optimism": 0.0038008436967381476,
           "precision": 0.8774193548387097,
-          "promise": 0.8379995316738846,
+          "promise": 0.8341986879771465,
           "promise_answered": 87.36363636363636,
           "similarity_floor": null,
           "threshold": 0.8466590664703191
@@ -6412,6 +6420,7 @@
           "answered_weight": 50.0,
           "effective_answered": 33.78378378378378,
           "lookups": 181,
+          "optimism": 0.0,
           "precision": 0.98,
           "promise": 0.9387430792788116,
           "promise_answered": 33.78378378378378,
@@ -6423,6 +6432,7 @@
           "effective_answered": 125.55526992287918
         }
       },
+      "catching": null,
       "chosen": {
         "absence": "TargetNotMet",
         "candidates": 177,
@@ -6481,6 +6491,7 @@
           "answered_weight": 25.0,
           "effective_answered": 25.0,
           "lookups": 181,
+          "optimism": 0.0,
           "precision": 0.24,
           "promise": 0.16564726077130265,
           "promise_answered": 25.0,
@@ -6497,6 +6508,7 @@
       ],
       "trials": [
         {
+          "catching": null,
           "key_fields": [
             "channel"
           ],
@@ -6558,6 +6570,7 @@
               "answered_weight": 25.0,
               "effective_answered": 25.0,
               "lookups": 181,
+              "optimism": 0.0,
               "precision": 0.24,
               "promise": 0.16564726077130265,
               "promise_answered": 25.0,
@@ -6580,6 +6593,7 @@
                   "answered_weight": 188.0,
                   "effective_answered": 106.4578313253012,
                   "lookups": 181,
+                  "optimism": 0.0,
                   "precision": 1.0,
                   "promise": 0.9906940239937212,
                   "promise_answered": 106.4578313253012,
@@ -6594,6 +6608,7 @@
                   "answered_weight": 188.0,
                   "effective_answered": 106.4578313253012,
                   "lookups": 181,
+                  "optimism": 0.0,
                   "precision": 1.0,
                   "promise": 0.9906940239937212,
                   "promise_answered": 106.4578313253012,
@@ -6627,6 +6642,7 @@
           }
         },
         {
+          "catching": null,
           "key_fields": [
             "product"
           ],
@@ -6639,6 +6655,7 @@
               "answered_weight": 160.0,
               "effective_answered": 91.42857142857143,
               "lookups": 181,
+              "optimism": 0.0,
               "precision": 0.86875,
               "promise": 0.8294113864701911,
               "promise_answered": 91.42857142857143,
@@ -6762,6 +6779,7 @@
               "answered_weight": 24.0,
               "effective_answered": 16.0,
               "lookups": 181,
+              "optimism": 0.0,
               "precision": 0.9583333333333334,
               "promise": 0.8759131936324277,
               "promise_answered": 16.0,
@@ -6784,6 +6802,7 @@
                   "answered_weight": 42.0,
                   "effective_answered": 26.727272727272727,
                   "lookups": 66,
+                  "optimism": 0.0,
                   "precision": 1.0,
                   "promise": 0.9639344262295083,
                   "promise_answered": 26.727272727272727,
@@ -6798,6 +6817,7 @@
                   "answered_weight": 42.0,
                   "effective_answered": 26.727272727272727,
                   "lookups": 66,
+                  "optimism": 0.0,
                   "precision": 1.0,
                   "promise": 0.9639344262295083,
                   "promise_answered": 26.727272727272727,
@@ -6831,6 +6851,7 @@
           }
         },
         {
+          "catching": null,
           "key_fields": [
             "summary"
           ],
@@ -7315,6 +7336,7 @@
               "answered_weight": 75.0,
               "effective_answered": 41.666666666666664,
               "lookups": 181,
+              "optimism": 0.0,
               "precision": 0.6533333333333333,
               "promise": 0.5767926959946962,
               "promise_answered": 41.666666666666664,
@@ -7337,6 +7359,7 @@
                   "answered_weight": 62.0,
                   "effective_answered": 34.945454545454545,
                   "lookups": 181,
+                  "optimism": 0.0,
                   "precision": 1.0,
                   "promise": 0.9721800708143651,
                   "promise_answered": 34.945454545454545,
@@ -7351,6 +7374,7 @@
                   "answered_weight": 62.0,
                   "effective_answered": 34.945454545454545,
                   "lookups": 181,
+                  "optimism": 0.0,
                   "precision": 1.0,
                   "promise": 0.9721800708143651,
                   "promise_answered": 34.945454545454545,
@@ -7384,6 +7408,7 @@
           }
         },
         {
+          "catching": null,
           "key_fields": [
             "code"
           ],
@@ -7429,6 +7454,7 @@
           }
         },
         {
+          "catching": null,
           "key_fields": [
             "tags"
           ],
@@ -7474,6 +7500,7 @@
           }
         },
         {
+          "catching": null,
           "key_fields": [
             "channel",
             "product"
@@ -7487,6 +7514,7 @@
               "answered_weight": 170.0,
               "effective_answered": 95.69536423841059,
               "lookups": 181,
+              "optimism": 0.0,
               "precision": 0.8705882352941177,
               "promise": 0.8324069637995081,
               "promise_answered": 95.69536423841059,
@@ -7655,6 +7683,7 @@
               "answered_weight": 143.0,
               "effective_answered": 77.75285171102662,
               "lookups": 181,
+              "optimism": 0.0,
               "precision": 0.8741258741258742,
               "promise": 0.8316960414192699,
               "promise_answered": 77.75285171102662,
@@ -7677,6 +7706,7 @@
                   "answered_weight": 61.0,
                   "effective_answered": 34.137614678899084,
                   "lookups": 60,
+                  "optimism": 0.0,
                   "precision": 1.0,
                   "promise": 0.9715404699738901,
                   "promise_answered": 34.137614678899084,
@@ -7691,6 +7721,7 @@
                   "answered_weight": 61.0,
                   "effective_answered": 34.137614678899084,
                   "lookups": 60,
+                  "optimism": 0.0,
                   "precision": 1.0,
                   "promise": 0.9715404699738901,
                   "promise_answered": 34.137614678899084,
@@ -7735,6 +7766,7 @@
               "answered_weight": 188.0,
               "effective_answered": 106.4578313253012,
               "lookups": 181,
+              "optimism": 0.0,
               "precision": 1.0,
               "promise": 0.9906940239937212,
               "promise_answered": 106.4578313253012,
@@ -7749,6 +7781,7 @@
               "answered_weight": 188.0,
               "effective_answered": 106.4578313253012,
               "lookups": 181,
+              "optimism": 0.0,
               "precision": 1.0,
               "promise": 0.9906940239937212,
               "promise_answered": 106.4578313253012,

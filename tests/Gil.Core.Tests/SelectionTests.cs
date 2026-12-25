@@ -145,6 +145,42 @@ public sealed class SelectionTests
         keyFields.Typed!.Thresholds.Should().HaveCount(keyFields.Typed.ByLength.Count);
     }
 
+    [Fact]
+    public void Key_attributes_say_what_they_do_to_the_values_to_catch()
+    {
+        // Customers C0-C4 in turn, a site for each; C4's owner is lee and the others' kim, but once, at the dock, C0's.
+        using var schema = new Schema("form",
+        [
+            new AttributeDefinition("customer", AttributeRole.Observed),
+            new AttributeDefinition("site", AttributeRole.Observed),
+            new AttributeDefinition("owner", AttributeRole.Decided) { MustCatch = ["lee"] },
+        ]);
+        using var records = SettledRecords.FromJsonLines(string.Join('\n', Enumerable.Range(0, 200).Select(i =>
+            $$$"""{"id":"r{{{i:d4}}}","settled_at":{{{i}}},"values":{"customer":"C{{{i % 5}}}","site":"{{{(i == 100 ? "dock" : $"s{i % 5}")}}}","owner":"{{{(i % 5 == 4 || i == 100 ? "lee" : "kim")}}}"}}""")));
+
+        var choice = Replay.SelectKeyFields(schema, "owner", records, new(0.8, 10));
+
+        choice.KeyFields.Should().Equal("site");
+        choice.Catching!.Released.Should().Be(19);
+        choice.Catching.Missed.Should().BeLessThanOrEqualTo(choice.Catching.MissedByAllFields);
+    }
+
+    [Fact]
+    public void The_key_attributes_optimism_lowers_the_layers_promise()
+    {
+        var lines = Fixture("records.jsonl").Split('\n', StringSplitOptions.RemoveEmptyEntries)[..Chosen];
+        using var schema = Schema.FromJson(Fixture("schema.json"));
+        using var records = SettledRecords.FromJsonLines(string.Join('\n', lines));
+        var options = new SelectionOptions(0.8, 10);
+
+        var alone = Replay.SelectLayers(schema, "team", records, options).Thresholds.Key.Chosen!;
+        var told = Replay.SelectLayers(schema, "team", records, options with { KeyOptimism = 0.25 }).Thresholds.Key.Chosen!;
+
+        told.Optimism.Should().Be(0.25);
+        told.Promise.Should().BeApproximately(alone.Promise + alone.Optimism - 0.25, 1e-12);
+        told.Threshold.Should().Be(alone.Threshold);
+    }
+
     private static JsonNode? Write<T>(T value, JsonTypeInfo<T> type) => JsonNode.Parse(JsonSerializer.Serialize(value, type));
 
     [Fact]

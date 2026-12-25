@@ -230,7 +230,10 @@ using var keyed = new Schema(schema.Name, schema.Attributes.Select(a => a.Name !
 {
     KeyFields = keyFields.KeyFields,
 }));
-var layers = Replay.SelectLayers(keyed, "team", saved, options);
+var layers = Replay.SelectLayers(keyed, "team", saved, options with
+{
+    KeyOptimism = keyFields.Chosen.Chosen?.Optimism ?? 0, // the attributes were picked on these records too
+});
 using var tuned = keyed.WithLayers("team", layers.Thresholds);
 var tuning = Tuning.Capture(tuned, SettledCounts.Count(schema, saved, options), options).Promise("team", layers.Thresholds);
 File.WriteAllText("ticket.tuning.json", tuning.ToJson());
@@ -354,7 +357,14 @@ has changed, and the threshold was chosen on those very answers, so their precis
 are few. `ThresholdChoice.Promise` answers both. It takes the precision of the answers the threshold gives among the
 latest `Replay.RecentRecords` (5,000) records (the whole replay's when those are too few to rest on) and lowers it to the
 bottom of its Wilson score interval at one standard error for the answers it rests on, which `PromiseAnswered` reports.
-On many answers the two hardly differ; on a few dozen the promise sits several points below. Show it as the promise —
+On many answers the two hardly differ; on a few dozen the promise sits several points below.
+
+An interval covers how much a few answers swing, not that the threshold was picked among many for doing well on them. So
+the choice is made again along the same history, each time on the records before it, and what the promises it would have
+made turned out too high by, on average, comes off the promise (`Optimism`). An attribute answered often loses next to
+nothing; one answered on a few records in a hundred can lose several points, and no answer changes. Key attributes
+picked on the same records are part of that picking: `SelectKeyFields` counts it, and `SelectLayers` lowers its promise by
+it when given `KeyOptimism`, as above. Show `Promise` as the promise —
 it is what `Tuning.Promise` records. When `PromiseAnswered` is small, say so beside it: the number is a floor, not a
 forecast. One standard error leaves about one chance in six that the precision the threshold holds is below it — a
 one-sided 84% bound; `Pooled` holds its pair at 1.645, one-sided 95%.
@@ -611,7 +621,10 @@ attributes that decide it in `KeyFields`. To find them in the saved records, rep
 the right answers less the target times the answers, the amount the threshold itself is chosen to make largest — so an
 answer counts only by how far it is right beyond the target. It tries each attribute the decided one rests on alone,
 adds them in order of that gain while each addition gains more, and names a set only if it gains more than every
-attribute together; otherwise `KeyFields` comes back null. Counting answers alone would drop an attribute that names
+attribute together; otherwise `KeyFields` comes back null. Where the attribute names values in `MustCatch`, a set that misses more of
+them in the replay than every attribute together is never named, whatever it gains. Fewer keys still hold fewer records
+back, and `Catching` says how many of the answers went to records every attribute together would have held back
+(`Released`), and how many missed such a value (`Missed`). Counting answers alone would drop an attribute that names
 the very thing the record describes (a customer, a site, a piece of equipment): alone it answers only where that thing
 comes again, so a broad attribute answers more often — and wrongly on exactly those. Then choose the thresholds again
 with the attributes it named, since a narrower set changes the scores. Replaying a public stream of maintenance

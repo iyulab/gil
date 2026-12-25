@@ -71,6 +71,7 @@ __all__ = [
     "AskPlanner",
     "AttributeUsage",
     "BatchCheck",
+    "Catching",
     "Candidate",
     "CoarseLook",
     "Decider",
@@ -123,7 +124,10 @@ __all__ = [
 
 
 class ThresholdChoice(TypedDict):
-    """A threshold a replay chose, with the precision and promise of the answers down to it."""
+    """A threshold a replay chose, with the precision and promise of the answers down to it.
+
+    ``optimism`` is how much ``promise`` was lowered because a threshold picked for doing well on some answers does less
+    well on the next: what promises made the same way earlier in the history turned out too high by, 0 when they did not."""
 
     threshold: float
     precision: float
@@ -135,6 +139,7 @@ class ThresholdChoice(TypedDict):
     similarity_floor: float | None
     promise: float
     promise_answered: float
+    optimism: float
 
 
 class KeyState(TypedDict):
@@ -215,19 +220,34 @@ class TypedKeyThresholds(TypedDict):
     by_length: list[ThresholdReplay]
 
 
+class Catching(TypedDict):
+    """What a set of key attributes does to the values an attribute must not miss (``must_catch``), in decisions, at the
+    set's own threshold.
+
+    ``missed`` counts the answers given where one of those values was settled and the answer is none of them,
+    ``missed_by_all_fields`` the same with every attribute the attribute rests on as its keys, and ``released`` the answers
+    given to records that would have been held back with every such attribute as a key."""
+
+    missed: float
+    missed_by_all_fields: float
+    released: float
+
+
 class KeyFieldsTrial(TypedDict):
     """One set of attributes tried as a decided attribute's key attributes, and how its key layer replayed."""
 
     key_fields: list[str]
     replay: ThresholdReplay
     typed: TypedKeyThresholds | None
+    catching: Catching | None
 
 
 class KeyFieldsChoice(TypedDict):
     """The attributes that should key a decided attribute, chosen by replaying its key layer.
 
     ``key_fields`` is ``None`` when no narrower set gained more than every attribute the decided attribute rests on — leave the
-    attribute's key attributes unset then.
+    attribute's key attributes unset then. ``catching`` is ``None`` unless the attribute has a ``must_catch``; a set that
+    misses more of those values in the replay than every such attribute together is never the choice.
     """
 
     key_fields: list[str] | None
@@ -235,6 +255,7 @@ class KeyFieldsChoice(TypedDict):
     all_fields: ThresholdReplay
     trials: list[KeyFieldsTrial]
     typed: TypedKeyThresholds | None
+    catching: Catching | None
 
 
 class KeyLook(TypedDict):
@@ -388,6 +409,7 @@ def select_layers(
     rule: Literal["every_band", "pooled"] = "every_band",
     threads: int | None = None,
     uncounted_batches: Iterable[str] | None = None,
+    key_optimism: float = 0.0,
 ) -> tuple[LayerThresholds, list[DecisionRecord] | None]:
     """Replays ``records`` and chooses ``attribute``'s key and memory thresholds.
 
@@ -412,6 +434,9 @@ def select_layers(
     loaded in bulk from another system, whose records carry no settlement order worth asking about: the memory learns
     from it and the thresholds are chosen on the records settled since. It is where a record came from, not how it was
     settled, so ``counting`` is untouched and records of other batches settled the same way still count.
+
+    ``key_optimism`` is the ``optimism`` of what :func:`select_key_fields` chose, when it picked the attribute's key
+    attributes on these records: the key layer's promise is lowered by it when it is more than its own.
     """
     thresholds, lines = select_layers_json(
         _schema_json(schema),
@@ -424,6 +449,7 @@ def select_layers(
         rule,
         threads,
         None if uncounted_batches is None else list(uncounted_batches),
+        key_optimism,
     )
     out = (
         None

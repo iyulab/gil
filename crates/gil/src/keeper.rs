@@ -878,6 +878,7 @@ mod tests {
                     LayerOptions {
                         rule: keep.rule,
                         sink: None,
+                        ..Default::default()
                     },
                 );
                 format!("{chosen:?}")
@@ -922,6 +923,7 @@ mod tests {
             LayerOptions {
                 rule: keep.rule,
                 sink: None,
+                ..Default::default()
             },
         );
         assert_eq!(
@@ -1073,6 +1075,7 @@ mod tests {
                 LayerOptions {
                     rule: keep.rule,
                     sink: None,
+                    ..Default::default()
                 },
             );
             let with_values = coarse_schema().with_layers("team", &values).unwrap();

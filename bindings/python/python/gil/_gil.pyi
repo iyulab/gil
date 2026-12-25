@@ -69,6 +69,7 @@ def select_layers_json(
     rule: str = "every_band",
     threads: int | None = None,
     uncounted_batches: list[str] | None = None,
+    key_optimism: float = 0.0,
 ) -> tuple[str, str | None]:
     """The attribute's key and memory threshold replays as JSON and, when `decisions` is true, the decision records as JSON lines."""
 

@@ -258,6 +258,7 @@ public static class Replay
                 _ => "every_band",
             });
             writer.WriteBoolean("decisions", options.Decisions);
+            writer.WriteNumber("key_optimism", options.KeyOptimism);
             writer.WriteNumber("typed_longest", options.TypedLongest);
             if (options.WatchRealized)
             {

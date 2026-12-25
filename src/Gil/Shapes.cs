@@ -145,8 +145,9 @@ public sealed record AttributeDefinition(string Name, AttributeRole Role)
     /// empty the values are not narrowed.</summary>
     public string? CandidatesFrom { get; init; }
 
-    /// <summary>Values it must not miss: the key layer does not answer for a record whose keys have ever had one.
-    /// </summary>
+    /// <summary>Values it must not miss: the key layer does not answer for a record whose keys have ever had one. The
+    /// keys are those of <see cref="KeyFields"/>: naming fewer attributes holds fewer records back, and
+    /// <see cref="Replay.SelectKeyFields"/> says how many (<see cref="KeyFieldsChoice.Catching"/>).</summary>
     public IReadOnlyList<string>? MustCatch { get; init; }
 
     /// <summary>Experimental (<c>GIL0017</c>). Whether a record held back by <see cref="MustCatch"/> asks for an external

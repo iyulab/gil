@@ -101,6 +101,9 @@ fn main() {
   gives an answer the promise of the layer it came from (`coarse_promise_of` a coarse class the promise of its level).
   A promise is the bottom of a Wilson interval at one standard error — about one chance in six that the precision it
   holds is below it (one-sided 84%); `ThresholdRule::Pooled` holds its pair at 1.645, one-sided 95%.
+  What promises made the same way earlier in the history turned out too high by comes off it too
+  (`ThresholdChoice::optimism`): next to nothing for an attribute answered often, several points for one answered rarely. When
+  `select_key_fields` picked the key attributes on the same records, hand its figure on as `LayerOptions::key_optimism`.
   Right means settled the same way by whoever settles the records: where a model settles them, the promise is agreement
   with that model, not correctness and not what a person would say.
 - **Usage** — `usage::usage` counts, over the saved records, what the answers came to. In operations terms: the

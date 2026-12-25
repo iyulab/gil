@@ -8,7 +8,7 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::decision_record::{CoarseLook, DecisionRecord, KeyLook, SimilarLook, TypedLook};
 use crate::key_memory::{First, KeyMemory, Lookup};
@@ -165,10 +165,29 @@ pub struct ThresholdChoice {
     pub similarity_floor: Option<f64>,
     /// The precision to expect of the next answers: the precision of the answers at or above the threshold among the
     /// latest [`RECENT_RECORDS`] records replayed (or `precision` when those are worth fewer than the minimum number
-    /// of answers), lowered to the bottom of its Wilson score interval at one standard error.
+    /// of answers), lowered to the bottom of its Wilson score interval at one standard error, then by `optimism`.
     pub promise: f64,
     /// How many independent answers `promise` is worth.
     pub promise_answered: f64,
+    /// How much `promise` was lowered because a threshold picked for doing well on some answers does less well on the
+    /// next ones. The choice is made again at points along the same history, each time on the answers before it, and the
+    /// promise it would have made then is held against the answers that came next: what those promises were too high by on
+    /// average, over the answers of the latest [`RECENT_RECORDS`] records; 0 when they were not. An attribute answered
+    /// often has next to none; one answered rarely can have several points. 0 for `most_precise`, for
+    /// [`ThresholdRule::Pooled`], and in a replay saved before this field existed.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub optimism: f64,
+}
+
+impl ThresholdChoice {
+    /// The choice with its promise lowered by `optimism` in place of what it was lowered by.
+    fn less(self, optimism: f64) -> Self {
+        Self {
+            promise: (self.promise + self.optimism - optimism).max(0.0),
+            optimism,
+            ..self
+        }
+    }
 }
 
 /// How the key layer did under one key: the lookups whose best value this key backed most strongly, and how the chosen
@@ -274,7 +293,8 @@ impl ThresholdReplay {
 
 /// One answer the layer would give at some threshold: its score, whether it matched, how many decisions it counts as,
 /// the place of its record in settlement order (from 1, counting every record), the key that backed it most
-/// strongly, and whether a value the attribute must not miss held the key layer back from it.
+/// strongly, whether a value the attribute must not miss held the key layer back from it, and whether it would miss one: such
+/// a value was settled and the answer is none of them.
 #[derive(Clone, Debug)]
 struct Answer {
     score: f64,
@@ -283,6 +303,7 @@ struct Answer {
     order: usize,
     key: Option<String>,
     caught: bool,
+    missed: bool,
 }
 
 /// A band of answers the fit pooled: its lowest score, how many answers, their weight, the weight of the right ones, and
@@ -322,6 +343,47 @@ pub fn select_key_threshold(
     records: &[Record],
     choice: Choice,
 ) -> ThresholdReplay {
+    key_answers(memory, schema, attribute, records, choice).fit(choice)
+}
+
+/// What asking the key layer about each record of a history found, before any threshold is chosen.
+struct KeyAnswers {
+    answers: Vec<Answer>,
+    /// The places of the records asked about, in order.
+    asked: Vec<usize>,
+    lookups: usize,
+    lookup_weight: f64,
+    latest: usize,
+    multiple: bool,
+}
+
+impl KeyAnswers {
+    fn fit(&self, choice: Choice) -> ThresholdReplay {
+        let uncaught: Vec<Answer> = self.answers.iter().filter(|m| !m.caught).cloned().collect();
+        let replay = fit_recent(
+            &uncaught,
+            self.lookups,
+            self.lookup_weight,
+            self.latest,
+            choice.target_precision,
+            choice.minimum_answered,
+        );
+        if self.multiple {
+            replay
+        } else {
+            with_keys(replay, &self.answers)
+        }
+    }
+}
+
+/// The replay [`select_key_threshold`] chooses on.
+fn key_answers(
+    memory: &mut KeyMemory,
+    schema: &Schema,
+    attribute: &str,
+    records: &[Record],
+    choice: Choice,
+) -> KeyAnswers {
     choice.check();
     let definition = schema.attribute(attribute);
     assert!(
@@ -329,9 +391,11 @@ pub fn select_key_threshold(
         "'{attribute}' is not a decided attribute"
     );
     let multiple = definition.multiple;
+    let must_catch = definition.must_catch.as_deref().unwrap_or_default();
 
     let ordered = in_settlement_order(records);
 
+    let mut places: Vec<usize> = Vec::new();
     let mut matches: Vec<Answer> = Vec::new();
     let (mut lookups, mut lookup_weight, mut order) = (0_usize, 0.0_f64, 0_usize);
     for record in &ordered {
@@ -354,6 +418,7 @@ pub fn select_key_threshold(
         memory.remove(schema.name(), &record.id); // a record settled again is not its own evidence
         let weight = weight(record, attribute, choice.counted());
         if memory.count(schema.name()) > 0 && weight > 0.0 {
+            places.push(order);
             let before = arrived(schema, record, attribute, &record.values);
             let before_sets = arrived(schema, record, attribute, &record.sets);
             let asked = Lookup::new(schema, attribute, &before).sets(&before_sets);
@@ -361,6 +426,7 @@ pub fn select_key_threshold(
                 lookups += 1;
                 lookup_weight += weight;
                 if let Some(first) = memory.first(&asked, settled) {
+                    let missed = must_catch.contains(settled) && !must_catch.contains(&first.value);
                     matches.push(Answer {
                         score: first.score,
                         correct: first.matches,
@@ -368,6 +434,7 @@ pub fn select_key_threshold(
                         order,
                         key: Some(first.key),
                         caught: first.caught,
+                        missed,
                     });
                 }
             } else {
@@ -387,6 +454,7 @@ pub fn select_key_threshold(
                             order,
                             key: None,
                             caught: false,
+                            missed: false,
                         });
                     }
                 }
@@ -396,19 +464,13 @@ pub fn select_key_threshold(
         memory.put_for(schema, record, attribute);
     }
 
-    let uncaught: Vec<Answer> = matches.iter().filter(|m| !m.caught).cloned().collect();
-    let replay = fit_recent(
-        &uncaught,
+    KeyAnswers {
+        answers: matches,
+        asked: places,
         lookups,
         lookup_weight,
-        order,
-        choice.target_precision,
-        choice.minimum_answered,
-    );
-    if multiple {
-        replay
-    } else {
-        with_keys(replay, &matches)
+        latest: order,
+        multiple,
     }
 }
 
@@ -628,6 +690,7 @@ pub fn select_typed_key_thresholds_with(
                     order: a.order,
                     key: None,
                     caught: false,
+                    missed: false,
                 })
             })
             .collect();
@@ -707,7 +770,8 @@ fn arrived<T: Clone>(
         .collect()
 }
 
-/// [`fit`], then each choice's promise over the answers among the latest [`RECENT_RECORDS`] records of `latest`.
+/// [`fit`], then each choice's promise over the answers among the latest [`RECENT_RECORDS`] records of `latest`, the chosen
+/// one's less its [`ThresholdChoice::optimism`].
 fn fit_recent(
     matches: &[Answer],
     lookups: usize,
@@ -723,10 +787,58 @@ fn fit_recent(
         target_precision,
         minimum_answered,
     );
+    let chosen = promised(replay.chosen, matches, latest, minimum_answered).map(|chosen| {
+        let mut asked: Vec<usize> = matches.iter().map(|m| m.order).collect();
+        asked.dedup();
+        let optimism = optimism(&asked, latest, minimum_answered, |at| {
+            let before = &matches[..matches.partition_point(|m| m.order <= at)];
+            let chosen = fit(before, 0, 1.0, target_precision, minimum_answered).chosen;
+            promised(chosen, before, at, minimum_answered).map(|chosen| (matches, chosen))
+        });
+        chosen.less(optimism)
+    });
     ThresholdReplay {
-        chosen: promised(replay.chosen, matches, latest, minimum_answered),
+        chosen,
         most_precise: promised(replay.most_precise, matches, latest, minimum_answered),
         ..replay
+    }
+}
+
+/// How much promises made along a history of `latest` records were too high by. `asked` holds the places of the records the
+/// layer was asked about, in order; `choose` gives, for a place in the history, what would have been chosen on the records
+/// up to it — the answers in replay order that it answers from, and the threshold with its promise. Chosen again each time
+/// the records asked about grow by a tenth, each choice standing until the next, and only for the answers of the latest
+/// [`RECENT_RECORDS`] records, as the promise is. Counted in records asked about, not in all: a value the application
+/// filled moves nothing.
+fn optimism<'a>(
+    asked: &[usize],
+    latest: usize,
+    minimum_answered: usize,
+    choose: impl Fn(usize) -> Option<(&'a [Answer], ThresholdChoice)>,
+) -> f64 {
+    let oldest = latest.saturating_sub(RECENT_RECORDS);
+    let (mut weight, mut over) = (0.0_f64, 0.0_f64);
+    let mut count = minimum_answered.max(1);
+    while count < asked.len() {
+        let grown = (count + count.div_ceil(10)).min(asked.len());
+        let (from, to) = (asked[count - 1], asked[grown - 1]);
+        if to > oldest
+            && let Some((answers, chosen)) = choose(from)
+        {
+            let next = answers.partition_point(|m| m.order <= from.max(oldest));
+            for m in answers[next..].iter().take_while(|m| m.order <= to) {
+                if !m.caught && m.score >= chosen.threshold {
+                    weight += m.weight;
+                    over += m.weight * (chosen.promise - if m.correct { 1.0 } else { 0.0 });
+                }
+            }
+        }
+        count = grown;
+    }
+    if weight > 0.0 {
+        (over / weight).max(0.0)
+    } else {
+        0.0
     }
 }
 
@@ -801,6 +913,7 @@ fn at(
             similarity_floor: None,
             promise: correct / weight,
             promise_answered: count as f64,
+            optimism: 0.0,
         }),
         matches,
         latest,
@@ -961,6 +1074,7 @@ fn fit(
                 similarity_floor: None,
                 promise: correct / weight,
                 promise_answered: count as f64,
+                optimism: 0.0,
             };
             if most_precise.is_none() {
                 most_precise = Some(threshold.clone());
@@ -1058,6 +1172,9 @@ pub struct LayerOptions<'a> {
     /// the similar record layer made of it whatever the thresholds, and what it was settled as. The thresholds are
     /// chosen from exactly these records.
     pub sink: Option<&'a mut dyn FnMut(&DecisionRecord)>,
+    /// The [`ThresholdChoice::optimism`] of the key attributes' own choice, when [`select_key_fields`] picked them on
+    /// these records: the key layer's promise is lowered by it when it is more than its own. 0 for attributes chosen by hand.
+    pub key_optimism: f64,
 }
 
 /// What the similar record layer made of one lookup: the vote's score, whether its value matched, the similarity of
@@ -1158,7 +1275,11 @@ pub fn select_layers(
         choice.counted(),
         Replaying::Values(options.sink.unwrap_or(&mut ignore)),
     );
-    let thresholds = layers(&steps, latest, definition, choice, options.rule);
+    let mut thresholds = layers(&steps, latest, definition, choice, options.rule);
+    if let Some(key) = thresholds.key.chosen.take() {
+        let optimism = key.optimism.max(options.key_optimism);
+        thresholds.key.chosen = Some(key.less(optimism));
+    }
     let batches = batch_check(
         &steps,
         latest,
@@ -1192,6 +1313,7 @@ pub(crate) fn layers(
                 order: s.order,
                 key: Some(first.key.clone()),
                 caught: first.caught,
+                missed: false,
             })
         })
         .collect();
@@ -1747,6 +1869,7 @@ pub(crate) fn coarse_layers(
                 order: s.order,
                 key: None,
                 caught: false,
+                missed: false,
             })
         })
         .collect();
@@ -2045,6 +2168,7 @@ fn similarity(
             order: s.order,
             key: None,
             caught: false,
+            missed: false,
         })
         .collect();
     let mut replay = fit_recent(
@@ -2122,6 +2246,26 @@ pub struct KeyFieldsTrial {
     /// When typing was counted, the typed thresholds with these attributes and their key threshold, as
     /// [`select_typed_key_thresholds`] makes them.
     pub typed: Option<TypedKeyThresholds>,
+    /// What these attributes do to the values not to miss; `None` when the attribute names none
+    /// ([`crate::schema::Attribute::must_catch`]).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub catching: Option<Catching>,
+}
+
+/// What a set of key attributes does to the values an attribute must not miss ([`crate::schema::Attribute::must_catch`]). Such
+/// a value holds back every later record under a key it was settled under, so with fewer key attributes fewer records are held
+/// back. Counted in decisions, as [`ThresholdChoice::answered_weight`] is, at each set's own chosen threshold, before
+/// anything is typed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
+pub struct Catching {
+    /// The answers given where one of those values was settled and the answer is none of them.
+    pub missed: f64,
+    /// The same with every attribute the attribute rests on as its keys.
+    pub missed_by_all_fields: f64,
+    /// The answers given to records that would have been held back with every such attribute as a key.
+    pub released: f64,
 }
 
 /// The attributes that should key a decided attribute in the settled key memory, chosen by replaying its key layer, and the
@@ -2140,6 +2284,9 @@ pub struct KeyFieldsChoice {
     pub trials: Vec<KeyFieldsTrial>,
     /// When typing was counted, the typed thresholds that go with the choice.
     pub typed: Option<TypedKeyThresholds>,
+    /// What the choice does to the values not to miss; `None` when the attribute names none.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub catching: Option<Catching>,
 }
 
 /// The schema with `attribute` keyed by `key_fields` (every attribute it rests on when `None`) — attributes that support
@@ -2156,6 +2303,15 @@ fn keyed_by(schema: &Schema, attribute: &str, key_fields: Option<Vec<String>>) -
 /// before typing and while typing up to that many characters together ([`select_typed_key_thresholds`], with the set's
 /// key threshold), and the typed thresholds for the choice come with it.
 ///
+/// Where the attribute names values it must not miss, a set that misses more of them in the replay than every such attribute
+/// together is never the choice, whatever it gains; among sets that miss too many, the one that misses fewer ranks first.
+/// Records the narrower keys no longer hold back are answered all the same when that misses nothing more —
+/// [`KeyFieldsChoice::catching`] says how many.
+///
+/// The promise of `chosen` allows for the attributes having been picked on the same records too
+/// ([`ThresholdChoice::optimism`]). [`select_layers`], run next with the choice in the schema, sees only its own
+/// thresholds being picked: hand it that figure ([`LayerOptions::key_optimism`]) and it promises no more than this did.
+///
 /// # Panics
 /// As [`select_key_threshold`], and when typing is counted for an attribute that takes several values.
 pub fn select_key_fields(
@@ -2169,15 +2325,26 @@ pub fn select_key_fields(
         typed_longest == 0 || !schema.attribute(attribute).multiple,
         "'{attribute}' takes several values; typing is not counted for it"
     );
+    // Each set tried with the answers it was chosen on.
+    struct Tried {
+        trial: KeyFieldsTrial,
+        answers: KeyAnswers,
+    }
+    let catches = schema
+        .attribute(attribute)
+        .must_catch
+        .as_ref()
+        .is_some_and(|m| !m.is_empty());
     let replay = |key_fields: Option<Vec<String>>| {
         let resting = keyed_by(schema, attribute, key_fields.clone());
-        let replay = select_key_threshold(
+        let answers = key_answers(
             &mut KeyMemory::default(),
             &resting,
             attribute,
             records,
             choice,
         );
+        let replay = answers.fit(choice);
         let typed = (typed_longest > 0).then(|| {
             // Any key threshold keeps the schema valid.
             let resting = resting.derived(attribute, |f| {
@@ -2192,10 +2359,14 @@ pub fn select_key_fields(
                 typed_longest,
             )
         });
-        KeyFieldsTrial {
-            replay,
-            key_fields: key_fields.unwrap_or_default(),
-            typed,
+        Tried {
+            trial: KeyFieldsTrial {
+                replay,
+                key_fields: key_fields.unwrap_or_default(),
+                typed,
+                catching: None,
+            },
+            answers,
         }
     };
     // Weighted: with checks, the decisions they stand for.
@@ -2204,73 +2375,136 @@ pub fn select_key_fields(
             (c.precision - choice.target_precision) * c.answered_weight
         })
     };
-    let gains = |trial: &KeyFieldsTrial| {
-        gain(trial.replay.chosen.as_ref())
-            + trial.typed.as_ref().map_or(0.0, |t| {
+    let gains = |tried: &Tried| {
+        gain(tried.trial.replay.chosen.as_ref())
+            + tried.trial.typed.as_ref().map_or(0.0, |t| {
                 t.by_length
                     .iter()
                     .fold(0.0, |sum, r| sum + gain(r.chosen.as_ref()))
             })
     };
 
-    let mut trials: Vec<KeyFieldsTrial> = Vec::new();
     let all = replay(None);
+    // Without a value to catch nothing is missed or held back, and the gain alone decides.
+    let held: HashSet<usize> = all
+        .answers
+        .answers
+        .iter()
+        .filter(|a| a.caught)
+        .map(|a| a.order)
+        .collect();
+    let given = |tried: &Tried, counts: &dyn Fn(&Answer) -> bool| {
+        let Some(threshold) = tried.trial.replay.chosen.as_ref().map(|c| c.threshold) else {
+            return 0.0;
+        };
+        tried
+            .answers
+            .answers
+            .iter()
+            .filter(|a| !a.caught && a.score >= threshold && counts(a))
+            .fold(0.0, |sum, a| sum + a.weight)
+    };
+    let missed_by_all_fields = given(&all, &|a| a.missed);
+    let catching = |tried: &Tried| {
+        catches.then(|| Catching {
+            missed: given(tried, &|a| a.missed),
+            missed_by_all_fields,
+            released: given(tried, &|a| held.contains(&a.order)),
+        })
+    };
+    let replay = |key_fields: Vec<String>| {
+        let mut tried = replay(Some(key_fields));
+        tried.trial.catching = catching(&tried);
+        tried
+    };
+    let excess = |tried: &Tried| {
+        tried
+            .trial
+            .catching
+            .map_or(0.0, |c| (c.missed - c.missed_by_all_fields).max(0.0))
+    };
+    // Best first: a set that gains anything, then the one that misses the least too much, then the most gain.
+    let better = |a: &Tried, b: &Tried| {
+        (gains(b) > 0.0)
+            .cmp(&(gains(a) > 0.0))
+            .then_with(|| excess(a).total_cmp(&excess(b)))
+            .then_with(|| gains(b).partial_cmp(&gains(a)).unwrap_or(Ordering::Equal))
+    };
+
     let evidence: Vec<String> = schema
         .attributes()
         .iter()
         .filter(|f| schema.supports(&f.name, attribute))
         .map(|f| f.name.clone())
         .collect();
-    let mut ranked: Vec<KeyFieldsTrial> = evidence
+    let mut tried: Vec<Tried> = evidence
         .iter()
-        .map(|name| {
-            let trial = replay(Some(vec![name.clone()]));
-            trials.push(trial.clone());
-            trial
-        })
+        .map(|name| replay(vec![name.clone()]))
         .collect();
-    ranked.sort_by(|a, b| gains(b).partial_cmp(&gains(a)).unwrap_or(Ordering::Equal));
+    let mut ranked: Vec<usize> = (0..tried.len()).collect();
+    ranked.sort_by(|&a, &b| better(&tried[a], &tried[b]));
 
-    let every_field = |trials: Vec<KeyFieldsTrial>| KeyFieldsChoice {
-        key_fields: None,
-        chosen: all.replay.clone(),
-        all_fields: all.replay.clone(),
-        trials,
-        typed: all.typed.clone(),
-    };
-    let Some(mut best) = ranked.first().cloned() else {
-        return every_field(trials);
-    };
-    if gains(&best) == 0.0 {
-        return every_field(trials);
+    let mut best = ranked.first().copied().filter(|&i| gains(&tried[i]) != 0.0);
+    if let Some(best) = best.as_mut() {
+        for &next in &ranked[1..] {
+            let mut attributes = tried[*best].trial.key_fields.clone();
+            if attributes.len() + 1 == evidence.len() {
+                break; // every attribute it rests on: the replay without key attributes
+            }
+
+            attributes.push(tried[next].trial.key_fields[0].clone());
+            tried.push(replay(attributes));
+            let last = tried.len() - 1;
+            if better(&tried[last], &tried[*best]) != Ordering::Less {
+                break;
+            }
+
+            *best = last;
+        }
     }
+    let best = best.filter(|&i| excess(&tried[i]) == 0.0 && gains(&tried[i]) > gains(&all));
 
-    for next in &ranked[1..] {
-        if best.key_fields.len() + 1 == evidence.len() {
-            break; // every attribute it rests on: the replay without key attributes
-        }
-
-        let mut attributes = best.key_fields.clone();
-        attributes.push(next.key_fields[0].clone());
-        let trial = replay(Some(attributes));
-        trials.push(trial.clone());
-        if gains(&trial) <= gains(&best) {
-            break;
-        }
-
-        best = trial;
+    let picked = best.map_or(&all, |i| &tried[i]);
+    let mut chosen = picked.trial.replay.clone();
+    if let Some(own) = chosen.chosen.take() {
+        // The same pick made earlier in the history, among the sets tried: what its promises were too high by.
+        let sets: Vec<Vec<Answer>> = std::iter::once(&all)
+            .chain(&tried)
+            .map(|t| {
+                let uncaught = t.answers.answers.iter().filter(|a| !a.caught);
+                uncaught.cloned().collect()
+            })
+            .collect();
+        let (asked, latest) = (&all.answers.asked, all.answers.latest);
+        let picking = optimism(asked, latest, choice.minimum_answered, |at| {
+            let mut best: Option<(&[Answer], ThresholdChoice)> = None;
+            for answers in &sets {
+                let before = &answers[..answers.partition_point(|a| a.order <= at)];
+                let chosen = fit(
+                    before,
+                    0,
+                    1.0,
+                    choice.target_precision,
+                    choice.minimum_answered,
+                )
+                .chosen;
+                if gain(chosen.as_ref()) > gain(best.as_ref().map(|(_, c)| c)) || best.is_none() {
+                    let chosen = promised(chosen, before, at, choice.minimum_answered);
+                    best = chosen.map(|c| (answers.as_slice(), c)).or(best);
+                }
+            }
+            best
+        });
+        let optimism = own.optimism.max(picking);
+        chosen.chosen = Some(own.less(optimism));
     }
-
-    if gains(&best) > gains(&all) {
-        KeyFieldsChoice {
-            key_fields: Some(best.key_fields),
-            chosen: best.replay,
-            all_fields: all.replay,
-            trials,
-            typed: best.typed,
-        }
-    } else {
-        every_field(trials)
+    KeyFieldsChoice {
+        key_fields: best.map(|i| tried[i].trial.key_fields.clone()),
+        chosen,
+        all_fields: all.trial.replay.clone(),
+        typed: picked.trial.typed.clone(),
+        catching: catching(picked),
+        trials: tried.into_iter().map(|t| t.trial).collect(),
     }
 }
 
@@ -2494,6 +2728,7 @@ fn score_answers(decisions: &[ScoredDecision]) -> (Vec<Answer>, f64) {
                 order: index + 1,
                 key: None,
                 caught: false,
+                missed: false,
             });
         }
     }

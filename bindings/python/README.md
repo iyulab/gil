@@ -167,11 +167,17 @@ definition = {
     ],
 }
 thresholds, decisions = gil.select_layers(
-    gil.Schema.from_dict(definition), "team", records, target_precision=0.8
+    gil.Schema.from_dict(definition), "team", records, target_precision=0.8,
+    key_optimism=(choice["chosen"]["chosen"] or {}).get("optimism", 0.0),
 )
 ```
 
-`key_fields` is `None` when no narrower set did better than every attribute — leave it unset then.
+`key_fields` is `None` when no narrower set did better than every attribute — leave it unset then. `key_optimism` tells the
+second choice that the attributes were picked on these records too: what is picked for doing well on some records does less
+well on the next, and the promise is lowered by it (see `promise` below). For an attribute with a `must_catch`, a set that
+misses more of those values in the replay than every attribute together is never named; fewer keys still hold fewer records
+back, and `choice["catching"]` counts the answers given to records every attribute together would have held back
+(`released`) and those that missed such a value (`missed`).
 
 The other settings follow the same pattern — choose, then set on the attribute: `select_key_concentrations` (set as
 `key_concentrations`, after `key_fields`) and, for an attribute with a coarse level (`"coarse": {"prefix": 2}`),
@@ -186,7 +192,10 @@ selective prediction and automated coding use. Gil holds the precision (the targ
 reports the coverage it reaches. In a layer's `chosen`, `precision`, `answered` and `answer_rate` are counted over the
 whole replay; `promise` — what to expect of the next answers — is counted over the answers among the latest 5,000
 records replayed, `promise_answered` of them, and falls back to the whole replay when those are fewer than
-`minimum_answered`.
+`minimum_answered`. It is lowered twice: to the lower end of an interval, for how much so few answers swing, and by
+`optimism`, for the threshold having been picked on those very answers — the choice is made again along the same history,
+and what its promises turned out too high by, on average, comes off. An attribute answered often loses next to nothing;
+one answered on a few records in a hundred can lose several points. No answer changes.
 
 An attribute left unanswered is not a failure: the person keeps deciding it. Those attributes are also the ones
 corrected more often later. Replayed through a `gil.Keeper` at a target of 0.9 that chose its thresholds again as the

@@ -89,7 +89,10 @@ internal static class ReadmeExample
         {
             KeyFields = keyFields.KeyFields,
         }));
-        var layers = Replay.SelectLayers(keyed, "team", saved, options);
+        var layers = Replay.SelectLayers(keyed, "team", saved, options with
+        {
+            KeyOptimism = keyFields.Chosen.Chosen?.Optimism ?? 0, // the attributes were picked on these records too
+        });
         using var tuned = keyed.WithLayers("team", layers.Thresholds);
         var tuning = Tuning.Capture(tuned, SettledCounts.Count(schema, saved, options), options).Promise("team", layers.Thresholds);
         File.WriteAllText("ticket.tuning.json", tuning.ToJson());

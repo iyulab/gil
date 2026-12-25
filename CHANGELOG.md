@@ -7,6 +7,11 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ## Unreleased
 
+### Breaking
+
+- `ThresholdChoice`, `KeyFieldsChoice` and `KeyFieldsTrial` gain a last member (`Optimism`, `Catching`, `Catching`). **To
+  migrate**: nothing where you read them or build them by name; add the member where you deconstruct one by position.
+
 ### Added
 
 - **How the last answers came back, value by settled value** (experimental, `GIL0010`). A promise is an average over an
@@ -18,9 +23,24 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 
 ### Changed
 
+- **A promise allows for the threshold having been picked on the answers it is measured on.** An attribute answered on a few
+  records in a hundred promised several points more than its next answers kept, however long the history. The choice is
+  now made again along the history, and what its promises turned out too high by comes off
+  (`ThresholdChoice.Optimism`). Thresholds and answers are the same; promises are the same or lower, next to nothing for an
+  attribute answered often. In 28 samples of about 700 records from each of five public collections, the three attributes
+  that had promised too much went from 4.2 points above what their answers kept to 1.7 below; the promises of the other
+  25 came down by 0.4 points on average, and by 3.4 at most. Pass `SelectionOptions.KeyOptimism` so that the layers' promise
+  counts the picking of the key attributes as well.
 - **`Gil.Tree` depends on YamlDotNet 18.1.2**, which fixes a stack exhaustion in hashing a self-referencing YAML node
   (GHSA-r5w3-c3gf-w53h). `Gil.Tree` reads a tree without building such nodes, so a tree file did not reach the defect;
   a build that treats audit warnings as errors stopped on the earlier version.
+
+### Fixed
+
+- **Choosing key attributes no longer trades away values to catch.** With `MustCatch` set, `Replay.SelectKeyFields` counted a record held
+  back only as an answer lost, so a set of keys that missed more of those values could win. Such a set is now never chosen.
+  Fewer keys still hold fewer records back where that misses nothing more in the replay; `KeyFieldsChoice.Catching` now says how many such records
+  were answered, and how many values were missed.
 
 ### Documentation
 

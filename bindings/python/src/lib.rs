@@ -163,7 +163,7 @@ fn batches(uncounted_batches: Option<Vec<String>>) -> Vec<String> {
 }
 
 #[pyfunction]
-#[pyo3(signature = (schema_json, attribute, records, target_precision, minimum_answered, counting=None, decisions=true, rule="every_band", threads=None, uncounted_batches=None))]
+#[pyo3(signature = (schema_json, attribute, records, target_precision, minimum_answered, counting=None, decisions=true, rule="every_band", threads=None, uncounted_batches=None, key_optimism=0.0))]
 #[allow(clippy::too_many_arguments)]
 fn select_layers_json(
     schema_json: &str,
@@ -176,6 +176,7 @@ fn select_layers_json(
     rule: &str,
     threads: Option<usize>,
     uncounted_batches: Option<Vec<String>>,
+    key_optimism: f64,
 ) -> PyResult<(String, Option<String>)> {
     let rule = threshold_rule(rule)?;
     let (schema, counting) = selection_input(schema_json, counting)?;
@@ -199,6 +200,7 @@ fn select_layers_json(
             LayerOptions {
                 rule,
                 sink: Some(&mut |r| push_record(&mut lines, r)),
+                key_optimism,
             },
         )
     })?;

@@ -15,7 +15,8 @@ use gil::decision_record::DecisionRecord;
 use gil::key_memory::KeyMemory;
 use gil::lexical_memory::LexicalMemory;
 use gil::replay::{
-    Absence, Choice, KeyState, LayerOptions, ThresholdChoice, select_key_threshold, select_layers,
+    Absence, Choice, KeyState, LayerOptions, ScoredDecision, ThresholdChoice, select_key_threshold,
+    select_layers, select_score_threshold,
 };
 use gil::schema::{
     Attribute, AttributeRole, CoarseLevel, Record, Schema, Settlement, SettlementKind,
@@ -86,6 +87,7 @@ fn promised(threshold: f64, precision: f64, answered: usize, lookups: usize) -> 
         similarity_floor: None,
         promise: lower(precision, answered as f64),
         promise_answered: answered as f64,
+        optimism: 0.0,
     }
 }
 
@@ -804,4 +806,52 @@ fn a_threshold_no_vote_decided_answer_reaches_has_no_floor() {
     assert!(voted.is_empty());
     let chosen = lone.chosen.unwrap();
     assert_eq!((chosen.precision, chosen.similarity_floor), (1.0, None));
+}
+
+/// Decisions whose score says nothing of whether they are right: 0.7 right, at scores that fall evenly whatever it was.
+fn chance(count: usize) -> Vec<ScoredDecision> {
+    let mut state = 20_261_225_u64;
+    let mut next = || {
+        // splitmix64
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        ((z ^ (z >> 31)) >> 11) as f64 / (1_u64 << 53) as f64
+    };
+    (0..count)
+        .map(|i| ScoredDecision::new(format!("d{i:04}"), i as i64, Some(next()), next() < 0.7))
+        .collect()
+}
+
+#[test]
+fn a_threshold_picked_by_chance_promises_less_by_what_earlier_picks_fell_short() {
+    // No score is better than another, so whatever threshold passes the target passed by luck, and what its answers
+    // measured is too high for the next ones.
+    let mut picked = 0;
+    for count in (60..=600).step_by(20) {
+        let Some(chosen) = select_score_threshold(&chance(count), choice(0.8, 10)).chosen else {
+            continue;
+        };
+        picked += 1;
+        let before = chosen.promise + chosen.optimism;
+        assert!((before - lower(chosen.precision, chosen.effective_answered)).abs() < 1e-12);
+        assert!(chosen.optimism >= 0.0);
+        if count >= 200 {
+            assert!(chosen.optimism > 0.0, "{count}: {chosen:?}");
+        }
+    }
+    assert!(picked > 0);
+}
+
+#[test]
+fn a_threshold_whose_earlier_picks_held_keeps_its_promise() {
+    let decisions: Vec<ScoredDecision> = (0..400)
+        .map(|i| ScoredDecision::new(format!("d{i:04}"), i, Some(0.9), i % 20 != 19))
+        .collect();
+    let chosen = select_score_threshold(&decisions, choice(0.8, 10))
+        .chosen
+        .unwrap();
+    assert_eq!(chosen.optimism, 0.0);
+    assert!((chosen.promise - lower(0.95, 400.0)).abs() < 1e-12);
 }

@@ -6,6 +6,12 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 ## Unreleased
 
+### Breaking
+
+- `replay::ThresholdChoice` gains `optimism`, `KeyFieldsTrial` and `KeyFieldsChoice` gain `catching`, and `LayerOptions`
+  gains `key_optimism`. **To migrate**: end a `LayerOptions` literal with `..Default::default()`; set `optimism: 0.0` and
+  `catching: None` where you build the others yourself. Saved replays read as before.
+
 ### Added
 
 - **How the last answers came back, value by settled value** (experimental). A promise is an average over an
@@ -14,6 +20,24 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
   gives, for each settled value, how many of its last 30 judged answers were right, the answer most often given in its
   place, and how many records were settled before and since it was first used. An answer whose record does not say how it was
   settled is counted as unjudged. It moves no threshold and raises no stale reason.
+
+### Changed
+
+- **A promise allows for the threshold having been picked on the answers it is measured on.** An attribute answered on a few
+  records in a hundred promised several points more than its next answers kept, however long the history. The choice is
+  now made again along the history, and what its promises turned out too high by comes off
+  (`ThresholdChoice::optimism`; Python: `optimism`). Thresholds and answers are the same; promises are the same or lower, next to nothing for an
+  attribute answered often. In 28 samples of about 700 records from each of five public collections, the three attributes
+  that had promised too much went from 4.2 points above what their answers kept to 1.7 below; the promises of the other
+  25 came down by 0.4 points on average, and by 3.4 at most. Pass `LayerOptions::key_optimism` (Python: `key_optimism=`) so that the layers' promise
+  counts the picking of the key attributes as well.
+
+### Fixed
+
+- **Choosing key attributes no longer trades away values to catch.** With `must_catch` set, `select_key_fields` counted a record held
+  back only as an answer lost, so a set of keys that missed more of those values could win. Such a set is now never chosen.
+  Fewer keys still hold fewer records back where that misses nothing more in the replay; `catching` now says how many such records
+  were answered, and how many values were missed.
 
 ### Documentation
 

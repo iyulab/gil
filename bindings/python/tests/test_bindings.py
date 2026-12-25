@@ -372,6 +372,53 @@ def test_key_fields_choice_carries_exactly_the_typed_keys() -> None:
         gil.select_key_fields(schema, "tags", gil.records([]), typed_longest=1)
 
 
+def owners() -> gil.Records:
+    """Customers C0-C4 in turn, a site for each; C4's owner is lee and the others' kim, but once, at the dock, C0's was lee."""
+    return gil.records(
+        {
+            "id": f"r{i:04}",
+            "settled_at": i,
+            "values": {
+                "customer": f"C{i % 5}",
+                "site": "dock" if i == 100 else f"s{i % 5}",
+                "owner": "lee" if i % 5 == 4 or i == 100 else "kim",
+            },
+        }
+        for i in range(200)
+    )
+
+
+def test_key_fields_say_what_they_do_to_the_values_to_catch() -> None:
+    schema = gil.Schema.from_dict(
+        {
+            "name": "form",
+            "attributes": [
+                {"name": "customer", "role": "observed"},
+                {"name": "site", "role": "observed"},
+                {"name": "owner", "role": "decided", "must_catch": ["lee"]},
+            ],
+        }
+    )
+    choice = gil.select_key_fields(schema, "owner", owners(), 0.8, 10)
+    assert choice["key_fields"] == ["site"]
+    assert choice["catching"] is not None
+    assert set(choice["catching"]) == set(gil.Catching.__annotations__)
+    assert choice["catching"]["released"] == 19
+    assert choice["catching"]["missed"] <= choice["catching"]["missed_by_all_fields"]
+
+
+def test_the_key_fields_optimism_lowers_the_layers_promise() -> None:
+    first = gil.records(lines("records.jsonl")[:CHOSEN])
+    schema = gil.Schema.from_dict(declared_form())
+    alone, _ = gil.select_layers(schema, "team", first, decisions=False)
+    told, _ = gil.select_layers(schema, "team", first, decisions=False, key_optimism=0.25)
+    before, after = alone["key"]["chosen"], told["key"]["chosen"]
+    assert before is not None and after is not None
+    assert after["optimism"] == 0.25
+    assert after["promise"] == pytest.approx(before["promise"] + before["optimism"] - 0.25)
+    assert after["threshold"] == before["threshold"]
+
+
 def test_the_golden_coarse_choice_and_records_come_back() -> None:
     first = gil.records(lines("records.jsonl")[:CHOSEN])
     schema = gil.Schema.from_dict(golden_form("code", stop_kind="coarse"))

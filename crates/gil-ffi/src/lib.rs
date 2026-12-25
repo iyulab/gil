@@ -1015,7 +1015,8 @@ pub unsafe extern "C" fn gil_open_record_snapshot(
 /// left out), experimental `uncounted_batches` (batch names whose records are replayed into memory but not counted; none
 /// when left out), `rule` (`every_band`, the default, or `pooled` — the layers' selection only), `decisions` (whether to keep
 /// the decision records of the replay — the layers' and the coarse level's selections), `typed_longest` (the key
-/// attributes' selection: count typing up to that many characters), experimental and the keeper's only,
+/// attributes' selection: count typing up to that many characters), `key_optimism` (the layers' selection only: the
+/// `optimism` of the key attributes' own choice; 0 when left out), experimental and the keeper's only,
 /// `watch_realized` (say, as a stale reason, when the answers stopped keeping the promise).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1032,6 +1033,8 @@ struct Options {
     decisions: bool,
     #[serde(default)]
     typed_longest: usize,
+    #[serde(default)]
+    key_optimism: f64,
     /// The most threads a similar-record lookup of the replay is split among; 0 for the core's default.
     #[serde(default)]
     threads: usize,
@@ -1160,6 +1163,7 @@ pub unsafe extern "C" fn gil_select_layers(
             LayerOptions {
                 rule: options.rule,
                 sink: Some(&mut |r| keep(&mut decisions, r)),
+                key_optimism: options.key_optimism,
             },
         );
         unsafe { result(&chosen(&thresholds, decisions), result_len) }

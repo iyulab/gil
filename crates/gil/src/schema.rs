@@ -75,7 +75,9 @@ pub struct Attribute {
     /// and offered for records whose domain admits it.
     #[cfg_attr(feature = "serde", serde(default))]
     pub candidates_from: Option<String>,
-    /// Values the attribute must not miss: the key layer does not answer for a record whose keys have ever had one.
+    /// Values the attribute must not miss: the key layer does not answer for a record whose keys have ever had one. The keys
+    /// are those of `key_fields`: naming fewer attributes holds fewer records back, and
+    /// [`crate::replay::select_key_fields`] says how many ([`crate::replay::Catching`]).
     #[cfg_attr(feature = "serde", serde(default))]
     pub must_catch: Option<Vec<String>>,
     /// Experimental. Whether a record held back by [`Attribute::must_catch`] asks for an external judgement
