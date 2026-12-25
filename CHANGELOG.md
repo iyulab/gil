@@ -5,6 +5,18 @@ with what to do. The Rust crate and Python package `iyulab-gil` keep their own l
 [crates/gil/CHANGELOG.md](crates/gil/CHANGELOG.md), and the review statistics (`iyulab-gil-review` and its .NET binding
 `Gil.Review`) theirs in [crates/gil-review/CHANGELOG.md](crates/gil-review/CHANGELOG.md).
 
+## Unreleased
+
+### Documentation
+
+- **The README is short, and the detail has pages of its own** under `docs/`: using the decision core, choosing what to
+  trust, the tree judgment path, building. The code in them is still compiled and checked against the documents.
+- `docs/measurements.md` names the data behind every measurement and says which can be run again.
+- Measurements made on aircraft maintenance reports are withdrawn, and what several collections showed together is stated for
+  the others alone: seven replays in place of eight for `Pooled`, 21 tasks in place of 26 for `MinimumAnswered`.
+- Corrected: at a 0.9 target `Pooled` came out between 0.89 and 0.90 on four of thirteen streams, not on two; the system
+  logs behind `MustCatch` were partly synthetic; the repeated records of one replay were put in for the test.
+
 ## 0.37.0
 
 ### Breaking

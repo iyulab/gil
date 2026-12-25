@@ -116,7 +116,7 @@ person who picked the value with no suggestion in view settled it as `Enter`. A 
 midnight in the line's time format; rows settled on the same day are then ordered by `id` — and a table with no time at
 all, or one import time for every row, replays in `id` order, so give a column that orders the rows or the thresholds are
 chosen on an arbitrary order (a batch you cannot order is marked with `batch` and left out of the promise with
-`uncounted_batches`, as in [Choosing what to trust](https://github.com/iyulab/gil/blob/main/README.md#choosing-what-to-trust)). A row whose decided cell is empty settled nothing: leave the
+`uncounted_batches`, as in [Choosing what to trust](https://github.com/iyulab/gil/blob/main/docs/choosing.md)). A row whose decided cell is empty settled nothing: leave the
 attribute out of `values` and `settlements`, or skip the row. A blank value is refused with a `ValueError` naming the
 record rather than learned as one more team.
 
@@ -206,7 +206,8 @@ component, to which a single account filed bugs that were all moved later, is se
 is a relative risk between two groups on two public streams, derived from what the sources changed later, not from
 records people confirmed: an unanswered attribute is not a wrong one, and the ratio does not say which unanswered record
 to look at first. The [replication kit](https://github.com/iyulab/gil-replication/tree/main/abstention-claim) rebuilds the vulnerability-record ratio exactly from a fresh download and the bug-report ratio
-approximately, since bug histories keep changing.
+approximately, since bug histories keep changing. [Where the numbers come from](https://github.com/iyulab/gil/blob/main/docs/measurements.md)
+names the data behind this and every other measurement here.
 
 When the target is a share of all the attribute's answers rather than a floor under every band of them, choose both
 thresholds together with `rule="pooled"`: the pair that answers the most of the latest 5,000 lookups while all those
@@ -215,12 +216,11 @@ the attribute's current thresholds answered fewer than 1,000 of them). Each laye
 layer's own precision and promise.
 
 The bound is on the answers together, not on any group of them. Split by who sent the records in — the recalling firm,
-the bug's reporter, the maintenance report's submitter, the hospital — on four public collections, `"pooled"` placed
-19–22% of its answers with senders whose own precision was below the target beyond doubt (the top of a 95% Wilson
-interval under 0.8), and the default `"every_band"` none. `"every_band"` does not look at the sender, though: when one sender's own
-settlements are less reliable than the others', it answers below the target for that sender too. If you read a
-promise per customer or per site, keep `"every_band"`, and count `gil.usage` over each sender's records to see it
-hold.
+the bug's reporter, the hospital — on three public collections, `"pooled"` placed 8%, 8% and 22% of its answers with
+senders whose own precision was below the target beyond doubt (the top of a 95% Wilson interval under 0.8), and the
+default `"every_band"` none. `"every_band"` does not look at the sender, though: when one sender's own settlements are
+less reliable than the others', it answers below the target for that sender too. If you read a promise per customer or
+per site, keep `"every_band"`, and count `gil.usage` over each sender's records to see it hold.
 
 ```python
 thresholds, _ = gil.select_layers(schema, "team", records, target_precision=0.8, rule="pooled")
@@ -320,7 +320,7 @@ A line of `inbox.jsonl` is `{"id": "m1", "settled_at": "2026-09-01T09:00:00.0000
 — a settlement kind is a string; the person typed the category, so `Enter`. A message whose text is not near any settled
 one, or whose category has never been settled before, is left to the person; Gil answers only with values people have
 settled. When the category values share a leading part, `"coarse": {"prefix": 2}` lets it give the group when it cannot
-give the value ([Choosing what to trust](https://github.com/iyulab/gil/blob/main/README.md#choosing-what-to-trust)).
+give the value ([Choosing what to trust](https://github.com/iyulab/gil/blob/main/docs/choosing.md)).
 
 The similar record layer compares characters, so for a category decided by one short text and nothing else a model that
 reads meaning can answer more cases. Gil does not carry such a model; if you have one, keep it outside and let Gil choose

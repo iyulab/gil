@@ -1,5 +1,6 @@
-// The code of README.md's code blocks, compiled here so that the README breaks together with the API.
-// ReadmeTests checks that every line of the README's code blocks appears here, in the same order.
+// The code blocks of README.md and of docs/usage.md, docs/choosing.md and docs/tree.md, compiled here so that the
+// documents break together with the API.
+// ReadmeTests checks that every line of each document's code blocks appears here, in that document's order.
 using System.Text.Json.Nodes;
 using Gil;
 using Gil.Fallback;
@@ -50,7 +51,7 @@ internal static class ReadmeExample
         await KeepingAJudgeAsync(schema, saved, savedRecords, decider, ticket, team);
     }
 
-    // A judge of your own (README "Usage"). A class cannot sit inside a method, so the README's lines run on in the next one.
+    // A judge of your own (docs/usage.md). A class cannot sit inside a method, so the document's lines run on in the next one.
     sealed class KeywordJudge : IExternalJudge
     {
         static readonly Dictionary<string, string> Rules = new() { ["refund"] = "billing", ["invoice"] = "billing" };
@@ -137,7 +138,7 @@ internal static class ReadmeExample
         var whileTyping = ticket.AnswerPartial(decider, "team", "ne");
     }
 
-    // The tree judgment path (README "The tree judgment path").
+    // The tree judgment path (docs/tree.md).
     public static async Task TreeJudgmentPathAsync()
     {
         using var store = new SqliteTelemetryStore("gil.sqlite");

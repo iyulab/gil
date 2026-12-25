@@ -4,6 +4,14 @@ The Rust crate (crates.io) and the Python package (PyPI), both published as `iyu
 Versions follow `0.x`: a minor release may change the public API, and each such change is listed under **Breaking**
 with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the repository's root `CHANGELOG.md`.
 
+## Unreleased
+
+### Documentation
+
+- `docs/measurements.md` names the data behind every measurement and says which can be run again. Measurements made on
+  aircraft maintenance reports are withdrawn: `ThresholdRule::Pooled` is described on seven replays in place of eight, and
+  its share of answers by sender on three collections in place of four.
+
 ## 0.19.0
 
 ### Breaking
