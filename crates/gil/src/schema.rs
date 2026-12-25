@@ -1209,7 +1209,7 @@ impl Record {
     /// can hold what a read line refuses, and such a check is not counted.
     pub(crate) fn check_weight(&self, attribute: &str) -> Option<f64> {
         let probability = self.probabilities.get(attribute).copied().unwrap_or(1.0);
-        drawn(probability).then(|| 1.0 / probability)
+        drawn(probability).then_some(1.0 / probability)
     }
 
     /// Whether what `attribute` was settled as bears out the answer the record keeps for it ([`Record::suggested`]) —

@@ -124,35 +124,36 @@ impl AttributeUsage {
 
     /// The share of decisions answered; `None` with no decisions.
     pub fn answer_rate(&self) -> Option<f64> {
-        (self.decisions > 0).then(|| self.answered as f64 / self.decisions as f64)
+        (self.decisions > 0).then_some(self.answered as f64 / self.decisions as f64)
     }
 
     /// The precision the answers realized, among those whose rightness is known (accepted, corrected, checked —
     /// checks weighted); `None` when none is.
     pub fn realized(&self) -> Option<f64> {
-        (self.judged_weight > 0.0).then(|| self.right_weight / self.judged_weight)
+        (self.judged_weight > 0.0).then_some(self.right_weight / self.judged_weight)
     }
 
     /// The mean promise of the answers made under one; `None` when none was.
     pub fn promise(&self) -> Option<f64> {
-        (self.promised > 0).then(|| self.promise_sum / self.promised as f64)
+        (self.promised > 0).then_some(self.promise_sum / self.promised as f64)
     }
 
     /// The mean promise of the answers made under one measured on records kept in another store; `None` when none was.
     pub fn carried_promise(&self) -> Option<f64> {
-        (self.carried_promised > 0).then(|| self.carried_promise_sum / self.carried_promised as f64)
+        (self.carried_promised > 0)
+            .then_some(self.carried_promise_sum / self.carried_promised as f64)
     }
 
     /// The precision the answers made under a promise carried from another store realized, among those whose rightness
     /// is known; `None` when none is.
     pub fn carried_realized(&self) -> Option<f64> {
         (self.carried_judged_weight > 0.0)
-            .then(|| self.carried_right_weight / self.carried_judged_weight)
+            .then_some(self.carried_right_weight / self.carried_judged_weight)
     }
 
     /// The share right among the first checks; `None` when there are none.
     pub fn first_checks_realized(&self) -> Option<f64> {
-        (self.first_checks > 0).then(|| self.first_checks_right as f64 / self.first_checks as f64)
+        (self.first_checks > 0).then_some(self.first_checks_right as f64 / self.first_checks as f64)
     }
 
     fn display_at(&mut self, probability: f64) -> &mut PromiseDisplay {

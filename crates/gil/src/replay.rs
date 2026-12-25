@@ -981,7 +981,7 @@ fn with_keys(replay: ThresholdReplay, answers: &[Answer]) -> ThresholdReplay {
                 key: key.to_owned(),
                 lookups: group.len(),
                 answered: answered.len(),
-                precision: (weight > 0.0).then(|| correct / weight),
+                precision: (weight > 0.0).then_some(correct / weight),
                 answering: answers_it(latest),
                 answered_weight: weight,
                 effective_answered: if weight > 0.0 {
@@ -1698,7 +1698,7 @@ impl Tally {
     }
 
     fn precision(&self) -> Option<f64> {
-        (self.weight > 0.0).then(|| self.correct / self.weight)
+        (self.weight > 0.0).then_some(self.correct / self.weight)
     }
 }
 
@@ -1728,7 +1728,7 @@ fn intraclass(groups: impl Iterator<Item = (usize, usize)>) -> (Option<f64>, Opt
     let msw = within / (n - k) as f64;
     let n0 = (n as f64 - (squares / n as f64)) / (k - 1) as f64;
     let denominator = msb + ((n0 - 1.0) * msw);
-    let icc = (denominator > 0.0).then(|| (msb - msw) / denominator);
+    let icc = (denominator > 0.0).then_some((msb - msw) / denominator);
     (Some(n0), icc)
 }
 
