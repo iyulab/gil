@@ -6,6 +6,10 @@ with what to do. The .NET library on NuGet (`Gil`) keeps its own line in the rep
 
 ## Unreleased
 
+### Added
+
+- **A Python wheel for Windows on Arm** (`win_arm64`), beside the x64 one. Installing there no longer needs a Rust toolchain.
+
 ### Documentation
 
 - `docs/measurements.md` names the data behind every measurement and says which can be run again. Measurements made on

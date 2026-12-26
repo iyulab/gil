@@ -119,3 +119,29 @@ jobs:
       - run: python scripts/check-readme-samples.py
       # The extension module's type stubs match what it exports.
       - run: python -m mypy.stubtest gil
+
+  # The Windows wheels, built the way publish-gil.yml builds them and run on the machines they are for. Nothing is
+  # published. The Linux and macOS wheels come from the same action; the rust job runs the tests on Linux.
+  windows-wheels:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x64 }
+          - { os: windows-11-arm, target: aarch64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: PyO3/maturin-action@v1.51.0
+        with:
+          maturin-version: 1.15.0
+          target: ${{ matrix.target }}
+          args: --release --locked -m bindings/python/Cargo.toml -o dist
+      - run: ls -l dist && pip install dist/*.whl pytest && pytest -q bindings/python/tests
